@@ -79,7 +79,7 @@ function renderHoy() {
   const day = selectedDay && week.sessions.some(s => s.date === selectedDay) ? selectedDay : today;
   const s = week.sessions.find(x => x.date === day) || week.sessions[0];
   const label = day === today ? "Hoy · " + longDate(day) : longDate(day).replace(/^./, c => c.toUpperCase());
-  let html = pendingCard() + closeCard() + suiteCard(s) + sessionCard(s, label);
+  let html = pendingCard() + closeCard() + suiteCard(s) + sessionCard(s, label) + watchCard(s);
   if (day === today && !s.km) {
     const nx = nextSession(plan, today);
     if (nx) html += `<p class="muted small" style="margin:-4px 4px 14px">Próxima: <b>${esc(nx.title)}</b> el ${esc(longDate(nx.date))} · ${qtyMain(nx)}</p>`;
@@ -195,6 +195,7 @@ function renderAjustes() {
       <tr><td>Series</td><td>${fmtPace(p.paces.intervalos)}</td></tr>
     </table></section>` : `<section class="card"><h3>Ritmos</h3><p class="small muted">Sin una marca reciente te guío por sensaciones: zona, esfuerzo de 1 a 10 y si puedes hablar. Si añades una marca en la configuración verás también ritmos.</p></section>`}
   ${connectCard()}
+  ${watchSettings()}
   ${suitePlatoCard()}
   <section class="card">
     <h3>Copia de seguridad</h3>
@@ -286,7 +287,7 @@ if (typeof document !== "undefined") {
   });
   render();
   suiteCheck();
-  loadActs().then(() => { suiteSync(); if (ACTS.length && !R && !C && !K && !document.body.classList.contains("wizard")) render(); });
+  loadActs().then(() => { suiteSync(); watchCheck(); if (ACTS.length && !R && !C && !K && !document.body.classList.contains("wizard")) render(); });
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     let reloading = false;
     const hadController = !!navigator.serviceWorker.controller;

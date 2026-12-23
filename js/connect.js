@@ -83,7 +83,7 @@ function renderActivity() {
     ${flags.length ? `<p class="help">${flags.map(esc).join(" ")}</p>` : ""}</section>
   ${a.splits.length ? `<section class="card"><h3>Kilómetro a kilómetro</h3>${table(a.splits, (x, i) => (x.m === 1000 ? "Km " + (i + 1) : "Últimos " + x.m + " m"))}<p class="help">Tiempo en movimiento, sin contar las pausas.</p></section>` : ""}
   ${a.laps.length ? `<section class="card"><h3>Vueltas del reloj</h3>${table(a.laps, (x, i) => (i + 1) + (x.m ? " · " + (x.m < 1000 ? Math.round(x.m) + " m" : km2(x.m)) : ""))}</section>` : ""}
-  <section class="card"><h3>De dónde sale</h3>${a.sources.map(s => `<p class="small">Archivo ${s.format.toUpperCase()}${s.data.device ? " · " + esc(s.data.device) : ""} · importado el ${esc(shortDate(toISO(new Date(s.importedAt))))}</p>`).join("")}
+  <section class="card"><h3>De dónde sale</h3>${a.sources.map(s => `<p class="small">${s.format === "reloj" ? "Zancada en el reloj" : "Archivo " + s.format.toUpperCase()}${s.data.device ? " · " + esc(s.data.device) : ""} · importado el ${esc(shortDate(toISO(new Date(s.importedAt))))}</p>`).join("")}
     <div class="stack">${a.sources.length > 1 ? `<button type="button" class="btn block" data-c="split">No son la misma: separar</button>` : ""}<button type="button" class="btn danger block" data-c="delete">Borrar esta actividad</button></div></section>
   <button type="button" class="btn block" data-c="close">Volver</button>`;
 }

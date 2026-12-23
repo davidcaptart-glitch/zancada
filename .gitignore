@@ -2,3 +2,11 @@
 .claude/
 __pycache__/
 *.local.*
+
+# App del reloj: clave de desarrollador y archivos generados
+developer_key*
+*.der
+reloj/bin/
+reloj/gen/
+reloj/build/
+.wrangler/

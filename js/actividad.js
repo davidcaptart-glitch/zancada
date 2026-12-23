@@ -10,7 +10,7 @@ const ACT_NUM = {           // campo: [mínimo, máximo] con sentido
   stepLengthM: [0.2, 3], verticalOscillationMm: [10, 300], groundContactMs: [80, 1000], tzOffsetMin: [-840, 840]
 };
 const SPORT_LABEL = { run: "Carrera", trail: "Trail", treadmill: "Cinta" };
-const FORMAT_RANK = { fit: 3, tcx: 2, gpx: 1 };
+const FORMAT_RANK = { fit: 3, tcx: 2, gpx: 1, reloj: 0 };   // reloj: el resumen que manda la app del Garmin; si luego llega el archivo, manda el archivo
 const FLAG_TEXT = {
   sinGps: "Sin GPS: la distancia es la del reloj.", distanciaGps: "Distancia calculada con el GPS.", desnivelCalculado: "Desnivel calculado con la altitud del archivo: es aproximado.",
   huecos: "Hay pausas o huecos en la grabación.", saltosGps: "El GPS dio saltos raros; se han descartado.", sinDeporte: "El archivo no dice qué deporte es."
@@ -279,7 +279,7 @@ function cleanActivities(list) {
   const out = new Map();
   for (const a of Array.isArray(list) ? list.slice(0, 20000) : []) {
     try {
-      const src = a.sources.slice(0, 10).filter(s => /^[0-9a-f]{64}$/.test(s.sha) && FORMAT_RANK[s.format]).map(s => ({
+      const src = a.sources.slice(0, 10).filter(s => /^[0-9a-f]{64}$/.test(s.sha) && Object.prototype.hasOwnProperty.call(FORMAT_RANK, s.format)).map(s => ({
         provider: "archivo", format: s.format, sha: s.sha, index: Math.min(99, Math.max(0, s.index | 0)), fitKey: s.fitKey ? String(s.fitKey).slice(0, 200) : null,
         importedAt: new Date(timeMs(s.importedAt) || 0).toISOString(), data: cleanData(s.data) }));
       if (src.length && /^a-[0-9a-f]{24}-\d{1,2}$/.test(a.id)) out.set(a.id, composeActivity(a.id, src));

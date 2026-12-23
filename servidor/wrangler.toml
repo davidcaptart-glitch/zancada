@@ -1,0 +1,15 @@
+# Buzón privado de Zancada. Ver servidor/README.md
+name = "zancada-buzon"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+
+[vars]
+ORIGENES = "https://davidcaptart-glitch.github.io"
+
+[[durable_objects.bindings]]
+name = "BUZON"
+class_name = "Buzon"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Buzon"]

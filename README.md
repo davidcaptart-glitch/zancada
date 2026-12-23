@@ -13,7 +13,7 @@ Forma parte de una futura suite (Objetivo, Zancada, Dominada, Plato, Táper), pe
 - **Versión 4 (hecha):** fecha y etapas para llegar a la distancia, hito de cada semana, fuerza para correr (sola o con Dominada) y carreras, con su semana previa y su recuperación.
 - **Fase 3 (en curso):** límite de la tirada larga, revisión automática del plan e importación de actividades desde archivos FIT, GPX y TCX (hecho). Falta la conexión directa con Garmin (Personal API).
 - **Conexión con Plato (hecha):** ver abajo.
-- **App para el reloj (diseño):** [docs/ZANCADA_RELOJ.md](docs/ZANCADA_RELOJ.md).
+- **App para el reloj (falta probarla en el reloj real):** [docs/ZANCADA_RELOJ.md](docs/ZANCADA_RELOJ.md). Recibe la sesión de la app y devuelve el resumen por un buzón privado (`servidor/`).
 
 El plan inicial está en [docs/propuesta.md](docs/propuesta.md) y el orden actual, en [docs/ZANCADA_ROADMAP.md](docs/ZANCADA_ROADMAP.md).
 
@@ -97,7 +97,7 @@ En **Ajustes > Zancada Connect** se importan archivos FIT, GPX y TCX, sueltos o 
 | `js/ui.js` | Pantallas Hoy, Plan y Ajustes |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Para instalarla y usarla sin conexión |
 | `vendor/` | Lector de FIT (`fit-file-parser` 7.1.0, MIT), sin modificar |
-| `tests/` | Pruebas (`run.js`; la importación, en `actividades.js`; etapas, carreras y fuerza, en `metas.js`) |
+| `tests/` | Pruebas (`run.js`; la importación, en `actividades.js`; etapas, carreras y fuerza, en `metas.js`; el reloj, en `reloj.js`, `buzon.mjs` y `circuito.mjs`) |
 
 ## Probarla en el ordenador
 
@@ -118,7 +118,7 @@ Cargan los mismos scripts que `index.html`, sin navegador. Comprueban que no hay
 ## Publicar una versión nueva
 
 1. Sube el número en tres sitios: `APP_VERSION` en `js/base.js`, todos los `?v=` de `index.html` y `VERSION` y los `?v=` de `sw.js`. Las pruebas avisan si no coinciden.
-2. `node tests/run.js`
+2. `node tests/run.js`, `node tests/reloj.js`, `node tests/buzon.mjs` y `node tests/circuito.mjs`
 3. Sube los cambios a GitHub. GitHub Pages publica en `https://<usuario>.github.io/zancada/`.
 
 ## Licencias
