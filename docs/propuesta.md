@@ -21,6 +21,8 @@ Fecha: 15/12/2026. Estado: **aprobada**. Fases 1 y 2 implementadas (ver README).
 - Táper ya conoce el deporte del usuario (`SPORTS`, `ENDURANCE`, objetivo `musculo`). Eso es un punto natural para la futura interconexión.
 
 ### Garmin Personal API (lo que se sabe hoy)
+> Corregido el 23/12/2026: no admite llamadas desde el navegador y hará falta un servidor propio, que guardará la clave. Lo vigente está en [ZANCADA_CONNECT.md](ZANCADA_CONNECT.md).
+
 - La clave la crea el usuario en Garmin Connect web (Ajustes > Personal API), se muestra **una sola vez** y caduca a los 30, 90 o 180 días, o al año.
 - La clave **se cambia por un token** que dura 24 h. Con ese token se leen actividades, sueño, HRV, Body Battery, peso y resúmenes diarios. Es solo lectura.
 - El VO2max no está claro: una fuente dice que sí lo da y otra que no, y que habría que sacarlo de los archivos FIT. Lo comprobaremos con tu cuenta.

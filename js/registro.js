@@ -8,8 +8,9 @@ const LOG_ERR = () => (R.errors && R.errors.length ? `<div class="error" role="a
 /* ---------- Formulario ---------- */
 function openLog(iso) {
   if (!isISODate(iso) || iso > todayISO()) return;
-  const e = logOn(S.log, iso);
-  R = { date: iso, exists: !!e, status: e ? e.status : "done", km: e && e.realKm ? String(Math.round(e.km * 100) / 100).replace(".", ",") : "", time: e && e.realMin ? fmtTime(e.min * 60) : "",
+  const e = logOn(S.log, iso), acts = actsOn(iso), sum = dayTotals(acts), fresh = acts.length && (!e || e.status === "skip");
+  const km = e && e.realKm ? e.km : fresh ? sum.km : null, sec = e && e.realMin ? e.min * 60 : fresh ? sum.sec : null;
+  R = { date: iso, exists: !!e, acts: acts.length, status: fresh ? "done" : e ? e.status : "done", km: km ? String(Math.round(km * 100) / 100).replace(".", ",") : "", time: sec ? fmtTime(sec) : "",
     feel: e ? e.feel : null, pain: !!(e && e.pain), zones: e ? e.zones.slice() : [], notes: e ? e.notes : "", errors: [] };
   render(); window.scrollTo(0, 0); document.getElementById("main").focus();
 }
@@ -41,6 +42,7 @@ function renderLogForm() {
     ${p ? `<p class="muted small">Previsto: ${qtyMain(p)} ${esc(qtyAlt(p))}</p>
       <div class="chips" role="group" aria-label="¿La hiciste?">${rchip("status", "done", "La hice", done)}${rchip("status", "skip", "No la hice", !done)}</div>` : ""}
     <form id="logform" novalidate>
+    ${done && R.acts ? `<p class="note info">${esc(actsLine(actsOn(R.date)))}</p>` : ""}
     ${done ? `
       <div class="two">
         <div class="field"><label for="r-km">Distancia (km)</label><input id="r-km" type="text" inputmode="decimal" autocomplete="off" value="${esc(R.km)}"></div>
@@ -78,6 +80,7 @@ function saveLog() {
     e.planned = old.planned;
     if (done && !e.realKm && !e.realMin) { e.km = old.planned.km; e.min = old.planned.min; }
   }
+  if (done) e.activityIds = actsOn(iso).map(a => a.id);
   S.log = cleanLog(S.log.filter(x => x.date !== iso).concat(e));
   R = null;
   commitLog(iso, "Apuntado"); render(); window.scrollTo(0, 0);
@@ -108,7 +111,8 @@ function logBlock(s) {
 // Semana terminada con sesiones sin apuntar
 function closeCard() {
   const w = weekToClose(S.plan, todayISO());
-  if (!w) return "";
+  // Con actividades importadas de esa semana sin valorar, primero se valoran: si no, contarían como no hechas
+  if (!w || pendingDays().some(d => d >= w.start && d <= addDaysISO(w.start, 6))) return "";
   const miss = missingLogs(w, S.log);
   return `<section class="card"><p class="eyebrow">Cerrar la semana ${w.n}</p>
     <p>${miss.length === 1 ? "Queda una sesión sin apuntar." : "Quedan " + miss.length + " sesiones sin apuntar."} Al cerrar la semana se ajusta la siguiente.</p>
@@ -145,7 +149,7 @@ function compareChart(weeks) {
 function renderHistorial() {
   const today = todayISO(), started = S.plan.weeks.filter(w => w.start <= today).slice(-12);
   const done = S.log.filter(e => e.status === "done");
-  if (!S.log.length) return `<section class="card hero"><h2>Aún no hay nada apuntado</h2><p class="muted">Apunta cada sesión desde «Hoy»: con eso el plan se ajusta cada semana.</p></section>`;
+  if (!S.log.length) return `<section class="card hero"><h2>Aún no hay nada apuntado</h2><p class="muted">Apunta cada sesión desde «Hoy»: con eso el plan se ajusta cada semana.</p></section>` + actsCard();
   const km = done.reduce((a, e) => a + e.km, 0), min = done.reduce((a, e) => a + e.min, 0);
   const est = done.some(e => !e.realKm || !e.realMin);
   return `<section class="card"><h2>Lo que llevas</h2>
@@ -155,7 +159,7 @@ function renderHistorial() {
   <section class="card flush"><h3>Sesiones</h3>${S.log.slice().reverse().map(e => `<button type="button" class="sess entry" data-log="${e.date}">
       <span class="d">${DSHORT[dow(e.date)]}<b>${esc(shortDate(e.date))}</b></span>
       <span><span class="t">${esc(e.planned ? e.planned.title : "Carrera por libre")}</span><span class="x">${esc(entryLine(e))}</span>${e.notes ? `<span class="x">${esc(e.notes)}</span>` : ""}</span>
-      <span class="q">${e.status === "done" ? entryQty(e) : "–"}</span></button>`).join("")}</section>`;
+      <span class="q">${e.status === "done" ? entryQty(e) : "–"}</span></button>`).join("")}</section>` + actsCard();
 }
 function exportICS() {
   const a = document.createElement("a");

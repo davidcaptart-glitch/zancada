@@ -26,6 +26,16 @@ function interp(table, x) {
 }
 // Tirada larga máxima razonable para cada distancia
 const LONG_PEAK = [[3, 6], [5, 8], [10, 12], [21.0975, 19], [42.195, 30], [60, 32]];
+// Tope de la tirada larga en minutos: protege a quien corre despacio (valores de Zoned, MIT: ver LICENSE-THIRD-PARTY.md)
+const LONG_MAX_MIN = [[5, 120], [10, 130], [21.0975, 150], [42.195, 195]];
+function floor05(x) { return Math.floor(x * 2 + 1e-6) / 2; }
+// Lo más largo que puede ser una sesión según la más larga del último mes: un 10 % más (o medio km, si es muy corta). Hasta 3 km no se limita
+function longCap(longest) { return longest > 0 ? Math.max(3, floor05(longest * 1.1), floor05(longest) + 0.5) : Infinity; }
+// Tope de la larga por tiempo, en km. Solo si se conoce el ritmo suave
+function longMaxKm(cfg, paces) {
+  const easy = easyPaceOf(cfg, paces);
+  return easy ? floor05(interp(LONG_MAX_MIN, cfg.goal.distKm) * 60 / easy) : Infinity;
+}
 // Semanas mínimas recomendadas
 const MIN_WEEKS = [[5, 4], [10, 6], [21.0975, 8], [42.195, 12]];
 // Semanas de taper (incluida la de la carrera)
@@ -181,6 +191,7 @@ function qualitySession(phase, k, goalKm, cfg, cutback, paces) {
 // cfg → plan. opts.outcomes: resultado de las semanas ya cerradas, { índice: { action, zones } } (ver regulador.js):
 //   sube   → la siguiente sube algo más de lo previsto      sigue → lo previsto
 //   repite → la siguiente no sube                           baja / pausa → menos volumen y sin calidad
+// longest: la carrera más larga que se hizo de verdad esa semana, para no subir la larga sobre lo que no se corrió.
 // Con los mismos resultados sale siempre el mismo plan: por eso recalcular no cambia lo anterior.
 const RELIEF = { baja: 0.75, pausa: 0.8 };
 function generatePlan(cfg, opts) {
@@ -211,6 +222,8 @@ function generatePlan(cfg, opts) {
   // Tirada larga máxima: la de la distancia; si ya haces largas más largas, se respetan (hasta 1,6 veces y 32 km)
   const lTable = interp(LONG_PEAK, goalKm);
   let lPeak = Math.min(32, Math.max(lTable, Math.min(cfg.level.longestKm || 0, lTable * 1.6)));
+  const lMax = longMaxKm(cfg, paces);
+  lPeak = Math.min(lPeak, lMax);
   const lShare = nDays <= 3 ? 0.5 : 0.45;          // con pocos días la larga pesa más en la semana
   // Con pocos días no cabe cualquier volumen: cada rodaje tiene un máximo razonable
   const easyMax = clamp(lPeak * 0.8, 5, 16);
@@ -230,6 +243,16 @@ function generatePlan(cfg, opts) {
   let l0 = cfg.level.longestKm > 0 ? cfg.level.longestKm : v0 * 0.35;
   l0 = clamp(l0, minRun, Math.max(minRun, Math.min(lPeak, v0 * lShare)));
   const lStep = goalKm > 15 ? 1.5 : 1;
+  // Carrera más larga de cada semana. En las cerradas cuenta la real; si se paró, se vuelve como poco al 60 % de lo previsto
+  const longs = [];
+  const longRef = w => {
+    let ref = w < 4 ? cfg.level.longestKm || 0 : 0;
+    for (let i = Math.max(0, w - 4); i < w; i++) {
+      const o = outcomes[i];
+      ref = Math.max(ref, o && o.longest != null ? Math.max(o.longest, longs[i] * 0.6) : longs[i]);
+    }
+    return ref;
+  };
 
   // Semanas y fases
   const start = mondayOf(cfg.startDate);
@@ -245,7 +268,7 @@ function generatePlan(cfg, opts) {
 
   const qDay = qualityDayOf(cfg.days, cfg.longDay);
   const weeks = [];
-  let vBuild = v0, lBuild = l0, kQ = 0, peakV = 0, peakL = 0, reachedAt = null, vReach = 0, lReach = 0, prevV = v0, prevL = l0;
+  let vBuild = v0, lBuild = l0, kQ = 0, peakV = 0, peakL = 0, reachedAt = null, vReach = 0, lReach = 0, prevV = v0, prevL = l0, fullV = v0;
   const maxW = cfg.goal.date ? N : MAX_WEEKS;
 
   for (let w = 0; w < maxW; w++) {
@@ -272,6 +295,9 @@ function generatePlan(cfg, opts) {
       vBuild = Math.min(vTop, vBuild + Math.max(vBuild * (easyWeek ? growth.easy : growth.plan), easyWeek ? 1.5 : 1.2));
       lBuild = Math.min(lTop, lBuild + lStep, vBuild * lShare);
     }
+    const cap = Math.min(longCap(longRef(w)), lMax);
+    if (!cycleCutback && !tapering) lBuild = Math.min(lBuild, cap);
+    if (act === "repite" && !tapering) vBuild = Math.min(vBuild, fullV);     // no sube sobre lo que de verdad tocaba
     let V = vBuild, L = lBuild;
     if (cycleCutback) { V = vBuild * 0.75; L = lBuild * 0.8; }
     if (phase === "pico") { peakV = Math.max(peakV, V); peakL = Math.max(peakL, L); }
@@ -283,6 +309,7 @@ function generatePlan(cfg, opts) {
       V = top * (phase === "carrera" ? 0.4 : left >= 2 ? 0.8 : 0.65);
       L = topL * (left >= 2 ? 0.8 : 0.7);
     }
+    L = Math.min(L, cap);
     prevV = V; prevL = L;
 
     // Días de la semana
@@ -299,12 +326,15 @@ function generatePlan(cfg, opts) {
     // Si el volumen no da para todo (muchos días y pocos km), la calidad se acorta para no pasarse
     if (qKm) { const fit = V - (raceInWeek ? 0 : L) - (runDays.length - 2) * 2; if (qKm > fit) qKm = Math.max(3, round05(fit)); }
 
+    if (qKm) qKm = Math.min(qKm, Math.max(3, cap));
+
     // Reparte el resto entre los rodajes suaves
     const easyDays = runDays.filter(d => d !== cfg.longDay && !(q && q.hard && d === qDay));
     let restKm = V - (raceInWeek ? 0 : L) - qKm;
     let perEasy = easyDays.length ? restKm / easyDays.length : 0;
     // La larga nunca más corta que un rodaje: si pasa (volumen muy bajo), se igualan
     if (!raceInWeek && perEasy > L) { L = perEasy = (V - qKm) / (easyDays.length + 1); }
+    if (!raceInWeek) { L = Math.min(L, cap); perEasy = Math.min(perEasy, cap); prevV = Math.min(prevV, L + qKm + perEasy * easyDays.length); if (!cycleCutback) fullV = prevV; }
     perEasy = Math.max(2, perEasy);             // nunca menos de 2 km (si no cabe más, el aviso lo dice)
 
     for (let d = 0; d < 7; d++) {
@@ -349,6 +379,7 @@ function generatePlan(cfg, opts) {
       else if (s.km > 0 && act === "baja") s.care = "Si vuelve la molestia, para y apúntalo.";
     }
     const km = sessions.reduce((a, s) => a + s.km, 0);
+    longs.push(Math.max(0, ...sessions.filter(s => s.type !== "carrera").map(s => s.km)));
     weeks.push({ n: w + 1, start: wStart, phase, cutback: cycleCutback, relief: !!relief, km: Math.round(km * 10) / 10, min: Math.round(sessions.reduce((a, s) => a + (s.min || 0), 0)), sessions });
 
     // Sin fecha: cuando la larga cubre lo necesario, 3 semanas de mantenimiento y se para
@@ -363,14 +394,15 @@ function generatePlan(cfg, opts) {
   const peakKm = Math.max(...weeks.map(w => w.km - w.sessions.filter(s => s.type === "carrera").reduce((a, s) => a + s.km, 0)));
   // Aviso con lo que sale de verdad: si la larga se queda corta para la distancia, por qué
   if (longest < lTable - 1.5 && goalKm > 5.5) {
-    const why = peakKm < vTarget - 1.5
-      ? (cfg.goal.date ? "no da tiempo a subir más sin riesgo antes de la carrera" : "el volumen sube despacio") + (injured ? " (con una limitación sube más despacio)" : "")
+    const why = longest >= lMax - 0.6 ? "a tu ritmo sería demasiado tiempo corriendo (como mucho, unos " + fmtMin(interp(LONG_MAX_MIN, goalKm)) + ")"
+      : peakKm < vTarget - 1.5 || longest < lPeak - 1
+      ? (cfg.goal.date ? "no da tiempo a subir más sin riesgo antes de la carrera" : "la larga y el volumen suben despacio") + (injured ? " (con una limitación sube más despacio)" : "")
       : "con " + fmtKm(vTarget) + " a la semana no cabe más; si puedes, sube el volumen semanal";
     warnings.unshift("La tirada larga llegará a " + fmtKm(longest) + ". Para tu objetivo (" + goalLabel(cfg.goal).toLowerCase() + ") suele rondar " + fmtKm(lTable) + ": " + why + ".");
   }
   return {
     createdAt: new Date().toISOString(),
-    generator: 2,
+    generator: 3,
     start: cfg.startDate,
     qualityDay: qDay,
     paces,

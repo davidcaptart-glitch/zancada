@@ -1,0 +1,2 @@
+# El lector FIT se guarda tal cual, sin tocar los saltos de línea
+vendor/* -text

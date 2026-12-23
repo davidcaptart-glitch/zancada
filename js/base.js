@@ -4,7 +4,7 @@
 "use strict";
 
 // Versión de la app: súbela (y el ?v= de index.html y VERSION de sw.js) en cada mejora.
-const APP_VERSION = 2;
+const APP_VERSION = 3;
 const STATE_KEY = "zancada-v1";
 const SNAP_KEY = "zancada-copia";
 const SCHEMA = 1;            // versión del formato de datos guardado (para migrar)
@@ -75,9 +75,10 @@ function plural(n, one, many) { return n + " " + (n === 1 ? one : (many || one +
    - config: lo que dice el usuario en la configuración (nunca se precarga).
    - plan: lo que genera plan.js a partir de config.
    - log: sesiones registradas, una por día (ver regulador.js). El plan guarda en plan.closed las semanas cerradas.
-   La clave de Garmin (fase 3) NUNCA se guarda aquí: irá aparte y no entra en copias ni exportaciones. */
+   Las actividades importadas van aparte, en IndexedDB (almacen.js); cada entrada las enlaza con activityIds.
+   La clave de Garmin NUNCA se guarda aquí: irá aparte y no entra en copias ni exportaciones. */
 function defaultState() {
-  return { schema: SCHEMA, createdAt: new Date().toISOString(), config: null, plan: null, log: [], prefs: { theme: "auto" } };
+  return { schema: SCHEMA, createdAt: new Date().toISOString(), config: null, plan: null, log: [], prefs: { theme: "auto", keepGps: false } };
 }
 function storage() {
   try { return globalThis.localStorage || null; } catch (e) { return null; }
@@ -106,7 +107,8 @@ function cleanLog(log) {
       planned: p ? { title: txt(p.title, 80), type: txt(p.type, 20).replace(/[^a-z]/g, ""), km: n(p.km, 300), min: n(p.min, 3000) } : null,
       km: done ? n(e.km, 300) : 0, min: done ? n(e.min, 3000) : 0, realKm: done && !!e.realKm, realMin: done && !!e.realMin,
       feel: done && ["facil", "plan", "duro"].includes(e.feel) ? e.feel : done ? "plan" : null,
-      pain: !!e.pain, zones: Array.isArray(e.zones) ? e.zones.slice(0, 12).map(z => txt(z, 40)) : [], notes: txt(e.notes, 500)
+      pain: !!e.pain, zones: Array.isArray(e.zones) ? e.zones.slice(0, 12).map(z => txt(z, 40)) : [], notes: txt(e.notes, 500),
+      activityIds: Array.isArray(e.activityIds) ? e.activityIds.filter(x => typeof x === "string" && /^a-[0-9a-f]{24}-\d{1,2}$/.test(x)).slice(0, 10) : []
     };
   }
   return Object.keys(byDate).sort().map(k => byDate[k]);
@@ -137,11 +139,12 @@ function restoreSnapshot() {
   S = migrate(s.estado); save(); return true;
 }
 // Archivo para guardar fuera del móvil
-function exportPayload() {
-  return { app: "zancada", version: APP_VERSION, schema: SCHEMA, at: new Date().toISOString(), estado: S };
+// Lleva el resumen de las actividades, nunca los recorridos. Si no se han podido leer, no se incluyen (y al cargarla no se tocan)
+function exportPayload(acts) {
+  return Object.assign({ app: "zancada", version: APP_VERSION, schema: SCHEMA, at: new Date().toISOString(), estado: S }, acts ? { actividades: acts } : {});
 }
 function exportFile() {
-  const blob = new Blob([JSON.stringify(exportPayload(), null, 1)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify(exportPayload(actsReady ? ACTS : null), null, 1)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob); a.download = "zancada-copia-" + todayISO() + ".json";
   document.body.appendChild(a); a.click(); a.remove();
@@ -155,7 +158,7 @@ function parseImport(text) {
   if ((o.estado.schema || 0) > SCHEMA) return { ok: false, error: "La copia es de una versión más nueva de Zancada: actualiza la app" };
   const st = migrate(o.estado);
   if (st.config && typeof validateConfig === "function" && validateConfig(st.config).length) return { ok: false, error: "La copia tiene una configuración que no se entiende" };
-  return { ok: true, estado: st, at: o.at };
+  return { ok: true, estado: st, at: o.at, actividades: Array.isArray(o.actividades) ? cleanActivities(o.actividades) : null };
 }
 
 /* ---------- Avisos breves ---------- */

@@ -1,16 +1,22 @@
 // Service worker de Zancada: guarda la app para usarla sin conexión.
 // Al cambiar cualquier archivo de la app, sube VERSION aquí, el ?v= de index.html y APP_VERSION de base.js.
-const VERSION = "zancada-v2";
+const VERSION = "zancada-v3";
 const SHELL = [
   "./",
   "index.html",
-  "css/app.css?v=2",
-  "js/base.js?v=2",
-  "js/plan.js?v=2",
-  "js/regulador.js?v=2",
-  "js/config.js?v=2",
-  "js/registro.js?v=2",
-  "js/ui.js?v=2",
+  "css/app.css?v=3",
+  "js/base.js?v=3",
+  "js/plan.js?v=3",
+  "js/auditor.js?v=3",
+  "js/regulador.js?v=3",
+  "js/actividad.js?v=3",
+  "js/almacen.js?v=3",
+  "js/importar.js?v=3",
+  "js/config.js?v=3",
+  "js/registro.js?v=3",
+  "js/connect.js?v=3",
+  "js/ui.js?v=3",
+  "vendor/fit-file-parser-7.1.0.js",
   "manifest.webmanifest",
   "icons/icon.svg",
   "icons/icon-192.png",

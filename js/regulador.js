@@ -56,6 +56,7 @@ function evaluateWeek(week, log, inMinutes, prev) {
     if (!e || e.status !== "done") r.missing++;
     else { r.done++; if (doneRatio(e, s, inMinutes) < SHORT_RATIO) r.short++; }
   }
+  r.longest = Math.max(0, ...done.map(e => e.km));       // para no subir la larga sobre lo que no se corrió
   r.empty = runs.length > 0 && !done.length;
   if (r.pain) r.action = "baja";
   else if (r.empty && prev && prev.empty) r.action = "pausa";
@@ -88,7 +89,7 @@ function closureEffect(c, next) {
   if (c.action === "pausa") return "Retomas con menos volumen y sin día de calidad.";
   if (taper) return "La siguiente ya es para llegar fresco a la carrera: no cambia.";
   if (next.cutback) return "La siguiente es de descarga: no cambia.";
-  if (c.action === "sube") return c.after > c.before + 0.2 ? "La siguiente sube algo más de lo previsto." : "Ya estás en el volumen que cabe en tu plan, así que no sube más. Si quieres correr más, cámbialo en Ajustes.";
+  if (c.action === "sube") return c.after > c.before + 0.2 ? "La siguiente sube algo más de lo previsto." : "La siguiente se queda como estaba: o ya estás en tu volumen, o subir más deprisa no conviene.";
   if (c.action === "repite") return "La siguiente no sube la carga. Lo que no hiciste no se recupera.";
   return "La siguiente sigue la progresión prevista.";
 }
@@ -106,10 +107,19 @@ function weekToClose(plan, today) {
   const i = openWeekIndex(plan, today);
   return i >= 0 && addDaysISO(plan.weeks[i].start, 6) < today ? plan.weeks[i] : null;
 }
+// Respaldo si el recálculo se rechaza tras molestias o una pausa: la semana siguiente baja igual y va sin calidad
+function easeNext(weeks, closed, log, today) {
+  const i = closed.length, relief = i && RELIEF[closed[i - 1].action];
+  if (!relief || !weeks[i] || weeks[i].relief) return weeks;
+  const sessions = weeks[i].sessions.map(s => (!s.km || s.type === "carrera" || s.date < today || logOn(log, s.date) ? s
+    : Object.assign({}, s, { type: s.type === "larga" ? "larga" : "suave", title: s.type === "larga" ? s.title : "Rodaje suave", zone: s.type === "larga" ? "larga" : "suave", intensity: s.type === "larga" ? "larga" : "suave", detail: "Suave y sin forzar", km: Math.max(2, floor05(s.km * relief)), min: s.min * relief })));
+  const w = Object.assign({}, weeks[i], { relief: true, cutback: false, sessions, km: Math.round(sessions.reduce((a, s) => a + s.km, 0) * 10) / 10, min: Math.round(sessions.reduce((a, s) => a + (s.min || 0), 0)) });
+  return weeks.map((x, k) => (k === i ? w : x));
+}
 // Recalcula lo que queda con los cierres que hay. No toca semanas cerradas, días pasados ni sesiones apuntadas.
 function rebuildPlan(plan, cfg, log, today) {
   const closed = closedOf(plan), outcomes = {};
-  closed.forEach((c, i) => { outcomes[i] = { action: c.action, zones: c.zones }; });
+  closed.forEach((c, i) => { outcomes[i] = { action: c.action, zones: c.zones, longest: c.manual ? null : c.longest }; });
   const fresh = generatePlan(cfg, { outcomes });
   const weeks = fresh.weeks.map((w, i) => {
     const old = plan.weeks[i];
@@ -120,7 +130,12 @@ function rebuildPlan(plan, cfg, log, today) {
     const sessions = w.sessions.map((s, d) => (keep(old.sessions[d]) ? old.sessions[d] : s));
     return Object.assign({}, w, { sessions, km: Math.round(sessions.reduce((a, s) => a + s.km, 0) * 10) / 10, min: Math.round(sessions.reduce((a, s) => a + (s.min || 0), 0)) });
   });
-  return Object.assign({}, fresh, { createdAt: plan.createdAt, closed, weeks });
+  const out = Object.assign({}, fresh, { createdAt: plan.createdAt, closed, weeks });
+  // Si el plan recalculado no pasa la revisión, se queda el que había
+  const a = auditPlan(out, cfg, { today, log });
+  if (a.errores.length) return Object.assign({}, plan, { closed, rejected: a.errores.slice(0, 5), weeks: easeNext(plan.weeks, closed, log, today) });
+  out.warnings = out.warnings.concat(a.avisos);
+  return out;
 }
 // Cierra la semana i (o la vuelve a valorar si ya lo estaba) y devuelve el plan nuevo
 function closeWeek(plan, cfg, log, i, today, manual) {

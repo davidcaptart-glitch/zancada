@@ -109,7 +109,7 @@ for (const distKm of DISTS) for (const days of DAYSETS) for (const lv of LEVELS)
   try { p = run("generatePlan(cfg)"); }
   catch (e) { check(false, `${name}: ${e.message}`); continue; }
   cases++;
-  const errs = [];
+  const errs = run("auditPlan(generatePlan(cfg), cfg).errores").slice();
   const conv = p.paces ? (p.paces.suave[0] + p.paces.suave[1]) / 2 : (cfg.level.easyPace || 450);
   const vTarget = vol.unit === "km" ? vol.value : vol.value * 60 / conv;
   let prevMon = null, prevV = null, lastPhase = 0, peakV = 0;
@@ -213,7 +213,10 @@ for (const [k, want] of Object.entries(WANT)) {
   nextKm[k] = r.plan.weeks[1].km;
 }
 const wk1 = run("generatePlan(c1)").weeks[0].km;
-check(nextKm.facil > nextKm.plan && nextKm.plan > nextKm.falta, `fácil > en plan > falta (${JSON.stringify(nextKm)})`);
+const after = {};                             // con tres semanas seguidas, porque en una sola el redondeo a medio km puede igualarlas
+for (const k of ["facil", "plan", "falta"]) { let p = run("generatePlan(c1)"); const log = []; for (let i = 0; i < 2; i++) p = live(p, ctx.c1, log, i, HOW[k]).plan; after[k] = p.weeks[2].km; }
+check(after.facil > after.plan && after.plan > after.falta, `tras dos semanas, fácil > en plan > falta (${JSON.stringify(after)})`);
+check(nextKm.facil >= nextKm.plan && nextKm.plan > nextKm.falta, `fácil > en plan > falta (${JSON.stringify(nextKm)})`);
 check(near(nextKm.falta, wk1, 1) && nextKm.molestias <= wk1 * 0.8 + 1, "repite no sube y molestias baja");
 check(nextKm.plan === run("generatePlan(c1)").weeks[1].km, "en plan, la siguiente es la prevista");
 { // sin apuntar no se cierra sola; se puede cerrar o seguir sin ajustar; dos semanas vacías → vuelta suave
@@ -240,6 +243,36 @@ check(nextKm.plan === run("generatePlan(c1)").weeks[1].km, "en plan, la siguient
   check(f.closed.length === 1 && f.closed[0].action === "sigue" && f.weeks[1].km === nextKm.plan, "corregir el registro rehace el ajuste");
 }
 
+/* ---------- Tirada larga y auditor ---------- */
+check(run("longCap(0)") === Infinity && run("longCap(2)") === 3 && run("longCap(4)") === 4.5 && run("longCap(10)") === 11 && run("longCap(19)") === 20.5, "límite sobre la más larga del último mes");
+{ // quien corre despacio no pasa del tope de minutos
+  for (const [km, max] of [[10, 130], [21.0975, 150], [42.195, 195]]) {
+    ctx.cs = baseCfg({ goal: { distKm: km, date: "2027-11-28" }, level: { weeklyKm: 40, longestKm: 16, mark: null, easyPace: 480 }, volume: { unit: "km", value: 60 } });
+    const L = run("generatePlan(cs)").weeks.flatMap(w => w.sessions).filter(s => s.type === "larga");
+    check(Math.max(...L.map(s => s.min)) <= max + 0.01, `a 8:00/km la larga de ${km} km no pasa de ${max} min`);
+  }
+}
+{ // un plan estropeado a propósito se rechaza, con motivo
+  const spoil = [
+    ["sesión demasiado larga", p => { p.weeks[5].sessions[6].km = 25; }], ["cantidad imposible", p => { p.weeks[3].sessions[6].km = NaN; }],
+    ["día no elegido", p => { Object.assign(p.weeks[2].sessions[0], { type: "suave", title: "Rodaje suave", km: 5, min: 30 }); }],
+    ["dos días de calidad", p => { p.weeks[10].sessions.filter(s => s.km).forEach(s => { s.type = "calidad"; }); }],
+    ["sin carrera", p => { p.weeks[p.weeks.length - 1].sessions.forEach(s => { if (s.type === "carrera") s.type = "suave"; }); }],
+    ["falta una semana", p => { p.weeks.splice(4, 1); }], ["semana sin días", p => { p.weeks[4].sessions.pop(); }], ["sin semanas", p => { p.weeks = []; }]
+  ];
+  for (const [n, f] of spoil) { ctx.P = JSON.parse(JSON.stringify(run("generatePlan(c1)"))); f(ctx.P); check(run("auditPlan(P, c1).errores.length") > 0, "el auditor rechaza: " + n); }
+  ctx.P = run("generatePlan(c1)"); ctx.CL = [{ action: "baja", zones: [] }];
+  const eased = run('easeNext(P.weeks, CL, [], "2026-12-20")')[1];
+  check(eased.relief && eased.km < ctx.P.weeks[1].km * 0.85 && !eased.sessions.some(s => s.type === "calidad"), "si se rechaza el recálculo tras molestias, la semana siguiente baja igual");
+}
+{ // tras un mes sin largas, no se vuelve de golpe a la larga prevista
+  let p = run("generatePlan(c1)"); const log = [];
+  const noLong = s => (s.type === "larga" ? { status: "skip" } : { status: "done", feel: "plan" });
+  for (let i = 0; i < 5; i++) p = live(p, ctx.c1, log, i, noLong).plan;
+  const l = p.weeks[5].sessions[6].km, ran = Math.max(...log.map(e => e.km));
+  check(l <= 10 && l <= Math.max(ran * 1.1, 7.5) + 0.5, `tras un mes sin tiradas largas la siguiente se acorta (${l} km; lo más largo, ${ran})`);
+}
+
 /* ---------- Regulador: planes enteros con conductas al azar (deterministas) ---------- */
 let seed = 7, simN = 0; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 let sims = 0;
@@ -256,6 +289,7 @@ for (const distKm of [5, 10, 21.0975, 42.195]) for (const days of DAYSETS) for (
     const past = JSON.stringify(plan.weeks.slice(0, i + 1)), w = plan.weeks[i];
     if (!w.cutback) top = Math.max(top, w.km);
     plan = live(plan, cfg, log, i, HOW[k]).plan;
+    if (plan.rejected) errs.push("el auditor rechaza el ajuste: " + plan.rejected[0]);
     const c = plan.closed[i], nx = plan.weeks[i + 1], at = `S${i + 1} ${k}→${c && c.action}: `;
     if (!c || plan.closed.length !== i + 1) { errs.push(at + "no se cierra"); break; }
     if (JSON.stringify(plan.weeks.slice(0, i + 1)) !== past) errs.push(at + "cambia el pasado");
@@ -286,5 +320,8 @@ check((ics.match(/BEGIN:VEVENT/g) || []).length === new Set(ics.match(/UID:.*/g)
 
 /* ---------- Resultado ---------- */
 function memoryStorage() { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; }
+// La importación de archivos, en una sola de las partes
+(PART ? Promise.resolve() : require("./actividades.js")({ ctx, run, check, near, ROOT })).catch(e => check(false, "importación: " + (e && e.stack || e))).then(() => {
 console.log(`Parte ${PART + 1}/${PARTS}: ✓ ${ok} comprobaciones · ✗ ${fails.length} fallos (${cases} planes, ${sims} simulaciones)`);
 if (fails.length) { console.log((VERBOSE ? fails : fails.slice(0, 25)).map(f => "  ✗ " + f).join("\n")); process.exit(1); }
+});

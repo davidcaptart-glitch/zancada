@@ -39,7 +39,7 @@ function render() {
   const g = S.config.goal;
   document.getElementById("sub").textContent = goalLabel(g) + (g.date ? " · " + shortDate(g.date) : "");
   const main = document.getElementById("main");
-  main.innerHTML = R ? renderLogForm() : currentTab === "historial" ? renderHistorial() : currentTab === "plan" ? renderPlan() : currentTab === "ajustes" ? renderAjustes() : renderHoy();
+  main.innerHTML = R ? renderLogForm() : C ? renderConnect() : currentTab === "historial" ? renderHistorial() : currentTab === "plan" ? renderPlan() : currentTab === "ajustes" ? renderAjustes() : renderHoy();
 }
 
 function zoneBlock(s) {
@@ -78,7 +78,7 @@ function renderHoy() {
   const day = selectedDay && week.sessions.some(s => s.date === selectedDay) ? selectedDay : today;
   const s = week.sessions.find(x => x.date === day) || week.sessions[0];
   const label = day === today ? "Hoy · " + longDate(day) : longDate(day).replace(/^./, c => c.toUpperCase());
-  let html = closeCard() + sessionCard(s, label);
+  let html = pendingCard() + closeCard() + sessionCard(s, label);
   if (day === today && !s.km) {
     const nx = nextSession(plan, today);
     if (nx) html += `<p class="muted small" style="margin:-4px 4px 14px">Próxima: <b>${esc(nx.title)}</b> el ${esc(longDate(nx.date))} · ${qtyMain(nx)}</p>`;
@@ -196,9 +196,10 @@ function renderAjustes() {
       <tr><td>Umbral</td><td>${fmtPace(p.paces.umbral)}</td></tr>
       <tr><td>Series</td><td>${fmtPace(p.paces.intervalos)}</td></tr>
     </table></section>` : `<section class="card"><h3>Ritmos</h3><p class="small muted">Sin una marca reciente te guío por sensaciones: zona, esfuerzo de 1 a 10 y si puedes hablar. Si añades una marca en la configuración verás también ritmos.</p></section>`}
+  ${connectCard()}
   <section class="card">
     <h3>Copia de seguridad</h3>
-    <p class="small muted">Tus datos solo están en este móvil. Guarda una copia de vez en cuando.</p>
+    <p class="small muted">Tus datos solo están en este móvil. Guarda una copia de vez en cuando. Incluye el resumen de tus actividades, no los recorridos.</p>
     <div class="stack">
       <button class="btn block" data-act="export">Guardar copia en un archivo</button>
       <button class="btn block" data-act="import">Cargar una copia</button>
@@ -220,7 +221,7 @@ function renderAjustes() {
   <section class="card">
     <h3>Sobre Zancada</h3>
     <p class="small muted">Versión ${APP_VERSION}. Funciona sin conexión y sin cuenta. Zancada da orientaciones generales de entrenamiento y no sustituye a un profesional sanitario ni a un entrenador: si algo duele, para y consulta.</p>
-    <p class="small muted">Incluye ideas y utilidades adaptadas de RunTrack (licencia MIT, © 2026 Ahmed Abdelsalam).</p>
+    <p class="small muted">Incluye ideas y utilidades adaptadas de RunTrack (MIT, © 2026 Ahmed Abdelsalam), Stride (MIT, © 2026 Eduardo Silva Navarrete) y Zoned (MIT, © 2026 alarboulletmarin). Lee los FIT con fit-file-parser (MIT, © 2015 Pierre Jacquier).</p>
     <button class="btn danger block" data-act="reset">Borrar todos mis datos</button>
   </section>`;
 }
@@ -229,7 +230,7 @@ function renderAjustes() {
 function onClick(e) {
   if (document.body.classList.contains("wizard")) return;
   const tab = e.target.closest("nav.tabs button");
-  if (tab) { currentTab = tab.dataset.tab; selectedDay = null; R = null; render(); window.scrollTo(0, 0); return; }
+  if (tab) { currentTab = tab.dataset.tab; selectedDay = null; R = null; C = null; render(); window.scrollTo(0, 0); return; }
   const day = e.target.closest("[data-day]");
   if (day) { selectedDay = day.dataset.day; render(); return; }
   const th = e.target.closest("[data-theme-set]");
@@ -253,18 +254,20 @@ function onClick(e) {
     const now = JSON.parse(JSON.stringify(S));
     if (restoreSnapshot()) { try { localStorage.setItem(SNAP_KEY, JSON.stringify({ at: new Date().toISOString(), motivo: "Antes de volver a la copia", estado: now })); } catch (err) { /* sin espacio */ } toast("Copia recuperada"); render(); }
   } else if (act === "reset") {
-    if (!confirm("¿Borrar tu plan, tu configuración y tu historial de este móvil? Se guardará una copia en el móvil por si te arrepientes.")) return;
+    if (!confirm("¿Borrar tu plan, tu configuración y tu historial de este móvil? Se guardará una copia en el móvil por si te arrepientes." + (ACTS.length ? " Las actividades importadas se borran del todo." : "") + "")) return;
     makeSnapshot("Antes de borrar los datos");
     S = defaultState(); save(); currentTab = "hoy"; render();
+    clearActs().catch(() => toast("No se han podido borrar las actividades importadas"));
   }
 }
 function onChange(e) {
   if (e.target.id !== "importFile" || !e.target.files[0]) return;
   const rd = new FileReader();
-  rd.onload = () => {
+  rd.onload = async () => {
     const r = parseImport(rd.result);
     if (!r.ok) { toast(r.error); return; }
     if (!confirm("¿Sustituir tus datos por la copia del " + (r.at ? shortDate(r.at.slice(0, 10)) : "archivo") + "? Lo de ahora se guarda como copia en el móvil.")) return;
+    if (r.actividades) { try { await saveActs(r.actividades); } catch (err) { toast("No se han podido guardar las actividades de la copia"); return; } }
     makeSnapshot("Antes de cargar una copia");
     S = r.estado; save(); currentTab = "hoy"; render(); toast("Copia cargada");
   };
@@ -279,16 +282,17 @@ if (typeof document !== "undefined") {
   // Si el día cambia con la app abierta, se repinta al volver
   let lastDay = todayISO();
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && todayISO() !== lastDay) { lastDay = todayISO(); selectedDay = null; if (!R && !document.body.classList.contains("wizard")) render(); }
+    if (document.visibilityState === "visible" && todayISO() !== lastDay) { lastDay = todayISO(); selectedDay = null; if (!R && !C && !document.body.classList.contains("wizard")) render(); }
   });
   render();
+  loadActs().then(() => { if (ACTS.length && !R && !C && !document.body.classList.contains("wizard")) render(); });
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     let reloading = false;
     const hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (!hadController || reloading) return;
       reloading = true;
-      if (!R && !document.body.classList.contains("wizard")) location.reload();
+      if (!R && !C && !document.body.classList.contains("wizard")) location.reload();
     });
     navigator.serviceWorker.register("sw.js").catch(() => { /* sin service worker: la app funciona igual con conexión */ });
   }

@@ -177,7 +177,7 @@ const WZ = [
     render: d => {
       const cfg = draftToConfig(d);
       let p;
-      try { p = generatePlan(cfg); } catch (err) { return `<p class="error">${esc(err.message)}</p>`; }
+      try { p = makePlan(cfg); } catch (err) { return `<p class="error">${esc(err.message)}</p>`; }
       const unitMin = cfg.volume.unit === "min";
       const first = p.weeks.find(w => !w.sessions.some(s => s.type === "antes")) || p.weeks[0], peak = p.summary.peakKm;
       return `
@@ -193,7 +193,7 @@ const WZ = [
         ${p.warnings.map(w => `<div class="note">${esc(w)}</div>`).join("")}
         <div class="note info">Cuando registres tus sesiones (próxima versión), las semanas siguientes se ajustarán solas a cómo te vaya.</div>`;
     },
-    check: d => { try { generatePlan(draftToConfig(d)); return []; } catch (err) { return [err.message]; } }
+    check: d => { try { makePlan(draftToConfig(d)); return []; } catch (err) { return [err.message]; } }
   }
 ];
 
@@ -293,9 +293,11 @@ function finishWizard() {
   const cfg = draftToConfig(D);
   const errs = validateConfig(cfg);
   if (errs.length) { renderWizard(errs); return; }
+  let plan;
+  try { plan = makePlan(cfg); } catch (err) { renderWizard([err.message]); return; }
   if (S.config) makeSnapshot("Antes de cambiar la configuración");
   S.config = cfg;
-  S.plan = generatePlan(cfg);
+  S.plan = plan;
   save();
   D = null;
   document.body.classList.remove("wizard");
