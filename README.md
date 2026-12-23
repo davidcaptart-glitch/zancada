@@ -97,6 +97,7 @@ En **Ajustes > Zancada Connect** se importan archivos FIT, GPX y TCX, sueltos o 
 | `js/ui.js` | Pantallas Hoy, Plan y Ajustes |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Para instalarla y usarla sin conexión |
 | `vendor/` | Lector de FIT (`fit-file-parser` 7.1.0, MIT), sin modificar |
+| `landing/` | Página de descarga: `https://davidcaptart-glitch.github.io/zancada/landing/` |
 | `tests/` | Pruebas (`run.js`; la importación, en `actividades.js`; etapas, carreras y fuerza, en `metas.js`; el reloj, en `reloj.js`, `buzon.mjs` y `circuito.mjs`) |
 
 ## Probarla en el ordenador

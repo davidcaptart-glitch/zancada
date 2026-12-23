@@ -4,7 +4,7 @@
 "use strict";
 
 // Versión de la app: súbela (y el ?v= de index.html y VERSION de sw.js) en cada mejora.
-const APP_VERSION = 5;
+const APP_VERSION = 6;
 const STATE_KEY = "zancada-v1";
 const SNAP_KEY = "zancada-copia";
 const SCHEMA = 1;            // versión del formato de datos guardado (para migrar)

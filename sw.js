@@ -1,27 +1,27 @@
 // Service worker de Zancada: guarda la app para usarla sin conexión.
 // Al cambiar cualquier archivo de la app, sube VERSION aquí, el ?v= de index.html y APP_VERSION de base.js.
-const VERSION = "zancada-v5";
+const VERSION = "zancada-v6";
 const SHELL = [
   "./",
   "index.html",
-  "css/app.css?v=5",
-  "js/base.js?v=5",
-  "js/plan.js?v=5",
-  "js/auditor.js?v=5",
-  "js/regulador.js?v=5",
-  "js/metas.js?v=5",
-  "js/fuerza.js?v=5",
-  "js/actividad.js?v=5",
-  "js/almacen.js?v=5",
-  "js/importar.js?v=5",
-  "js/config.js?v=5",
-  "js/registro.js?v=5",
-  "js/connect.js?v=5",
-  "js/suite.js?v=5",
-  "js/guia.js?v=5",
-  "js/carreras.js?v=5",
-  "js/reloj.js?v=5",
-  "js/ui.js?v=5",
+  "css/app.css?v=6",
+  "js/base.js?v=6",
+  "js/plan.js?v=6",
+  "js/auditor.js?v=6",
+  "js/regulador.js?v=6",
+  "js/metas.js?v=6",
+  "js/fuerza.js?v=6",
+  "js/actividad.js?v=6",
+  "js/almacen.js?v=6",
+  "js/importar.js?v=6",
+  "js/config.js?v=6",
+  "js/registro.js?v=6",
+  "js/connect.js?v=6",
+  "js/suite.js?v=6",
+  "js/guia.js?v=6",
+  "js/carreras.js?v=6",
+  "js/reloj.js?v=6",
+  "js/ui.js?v=6",
   "vendor/fit-file-parser-7.1.0.js",
   "manifest.webmanifest",
   "icons/icon.svg",
@@ -48,6 +48,7 @@ self.addEventListener("fetch", e => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;     // nada de fuera (Garmin, en el futuro, va directo)
+  if (url.pathname.startsWith(new URL("landing/", self.registration.scope).pathname)) return;     // la página de descarga va siempre por la red y no sustituye a la app guardada
   // Páginas: primero la red (para coger versiones nuevas), si no hay, la copia guardada
   if (req.mode === "navigate") {
     e.respondWith(
