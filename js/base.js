@@ -4,7 +4,7 @@
 "use strict";
 
 // Versión de la app: súbela (y el ?v= de index.html y VERSION de sw.js) en cada mejora.
-const APP_VERSION = 3;
+const APP_VERSION = 4;
 const STATE_KEY = "zancada-v1";
 const SNAP_KEY = "zancada-copia";
 const SCHEMA = 1;            // versión del formato de datos guardado (para migrar)
@@ -71,14 +71,15 @@ function esc(v) {
 function plural(n, one, many) { return n + " " + (n === 1 ? one : (many || one + "s")); }
 
 /* ---------- Estado ----------
-   S = { schema, createdAt, config|null, plan|null, log:[], prefs:{} }
+   S = { schema, createdAt, config|null, plan|null, log:[], fuerza:[], prefs:{} }
+   - fuerza: sesiones de fuerza hechas, { date, feel } (ver fuerza.js).
    - config: lo que dice el usuario en la configuración (nunca se precarga).
    - plan: lo que genera plan.js a partir de config.
    - log: sesiones registradas, una por día (ver regulador.js). El plan guarda en plan.closed las semanas cerradas.
    Las actividades importadas van aparte, en IndexedDB (almacen.js); cada entrada las enlaza con activityIds.
    La clave de Garmin NUNCA se guarda aquí: irá aparte y no entra en copias ni exportaciones. */
 function defaultState() {
-  return { schema: SCHEMA, createdAt: new Date().toISOString(), config: null, plan: null, log: [], prefs: { theme: "auto", keepGps: false } };
+  return { schema: SCHEMA, createdAt: new Date().toISOString(), config: null, plan: null, log: [], fuerza: [], prefs: { theme: "auto", keepGps: false } };
 }
 function storage() {
   try { return globalThis.localStorage || null; } catch (e) { return null; }
@@ -92,7 +93,8 @@ function migrate(s) {
   let guard = 0;
   while (s.schema < SCHEMA && MIGRATIONS[s.schema] && guard++ < 50) s = MIGRATIONS[s.schema](s);
   const base = defaultState();
-  return Object.assign(base, s, { prefs: Object.assign(base.prefs, s.prefs || {}), log: cleanLog(s.log) });
+  if (s.config && typeof s.config === "object" && s.config.races && typeof cleanRaces === "function") s.config.races = cleanRaces(s.config.races);
+  return Object.assign(base, s, { prefs: Object.assign(base.prefs, s.prefs || {}), log: cleanLog(s.log), fuerza: typeof cleanStrength === "function" ? cleanStrength(s.fuerza) : Array.isArray(s.fuerza) ? s.fuerza : [] });
 }
 // Registro saneado: solo entradas con fecha y números que se entienden, una por día, por orden de fecha
 function cleanLog(log) {

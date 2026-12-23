@@ -10,10 +10,42 @@ Forma parte de una futura suite (Objetivo, Zancada, Dominada, Plato, Táper), pe
 
 - **Fase 1 (hecha):** configuración, plan con fases (base, construcción, pico, afinar y carrera, o progresión abierta si no hay fecha), día de calidad, semanas de descarga, zonas por sensación y ritmos VDOT si hay una marca. Copia de seguridad, modo oscuro y uso sin conexión.
 - **Fase 2 (hecha):** registro de sesiones (distancia, tiempo, sensación y molestias), ajuste semanal, historial con previsto y hecho, y calendario `.ics`.
+- **Versión 4 (hecha):** fecha y etapas para llegar a la distancia, hito de cada semana, fuerza para correr (sola o con Dominada) y carreras, con su semana previa y su recuperación.
 - **Fase 3 (en curso):** límite de la tirada larga, revisión automática del plan e importación de actividades desde archivos FIT, GPX y TCX (hecho). Falta la conexión directa con Garmin (Personal API).
-- Fase 4: contrato de datos con Plato, Dominada y Objetivo.
+- **Conexión con Plato (hecha):** ver abajo.
+- **App para el reloj (diseño):** [docs/ZANCADA_RELOJ.md](docs/ZANCADA_RELOJ.md).
 
 El plan inicial está en [docs/propuesta.md](docs/propuesta.md) y el orden actual, en [docs/ZANCADA_ROADMAP.md](docs/ZANCADA_ROADMAP.md).
+
+## Camino, hitos y carreras
+
+- **Cuándo llegas.** Sin fecha, el plan calcula cuándo estarás listo y termina corriendo la distancia. Si faltas o tienes molestias, esa fecha se retrasa. Con fecha, avisa si vas justo.
+- **Etapas.** 3, 5, 10, 15, 21 y 30 km, según de dónde partas, cada una con su semana.
+- **Hito de la semana.** Días, tiempo, tirada larga y fuerza, con lo que llevas hecho.
+- **Carreras.** En **Plan** se sugiere, mes a mes, qué distancia correr, cuántas veces y un buen fin de semana. Zancada no conoce el calendario real de carreras. Al apuntar una, el plan se adapta:
+
+| Distancia | Días sin correr después | Días sin nada exigente | Separación mínima con tu objetivo |
+|---|---|---|---|
+| Hasta 6 km | 1 | 3 | 7 días |
+| Hasta 12 km | 2 | 6 | 10 días |
+| Hasta 25 km | 4 | 13 | 21 días |
+| Más | 7 | 21 | 28 días |
+
+  Los cinco días anteriores no hay calidad ni tirada larga, y la víspera se descansa. Tras tu objetivo hay de 1 a 3 semanas de recuperación. Son reglas prudentes propias, no un dato médico. El resultado de una carrera puede actualizar tus ritmos, si tú lo eliges.
+
+## Fuerza
+
+Una o dos sesiones por semana de unos 20 minutos, sin material: cuádriceps, glúteo, isquios, gemelo, sóleo, cadera y abdomen. Hay tres niveles y se sube cada 8 sesiones que no hayan costado demasiado. No caen en la víspera de la tirada larga ni cerca de una carrera, y se quitan los ejercicios de una zona con molestias.
+
+**Con Dominada**, marcas tus días y Zancada añade solo gemelo, sóleo y cadera en ellos.
+
+## Conexión con Plato
+
+Plato coordina la suite: cada app habla solo con él. El formato está en `docs/contrato-suite.md` de Plato.
+
+- **Zancada le manda** (`zancada.carga.v1`) las carreras hechas y previstas, con kilómetros y calorías del reloj si las hay. Ni notas, ni molestias, ni recorridos.
+- **Zancada recibe** (`plato.semana.v1`) si ayer hubo pierna fuerte, y avisa si hoy tocan series o tirada larga. Su plan no cambia.
+- Funciona sola si las apps están en el mismo navegador. En otro móvil, o en iPhone con las apps instaladas, se usa el archivo de **Ajustes > Plato**.
 
 ## Cómo se ajusta el plan
 
@@ -51,16 +83,21 @@ En **Ajustes > Zancada Connect** se importan archivos FIT, GPX y TCX, sueltos o 
 | `js/plan.js` | Validación, ritmos VDOT y generador del plan (sin pantalla: lo prueban los tests) |
 | `js/auditor.js` | Revisa un plan antes de guardarlo (sin pantalla: lo prueban los tests) |
 | `js/regulador.js` | Valora cada semana, recalcula lo que queda y genera el calendario (sin pantalla: lo prueban los tests) |
+| `js/metas.js` | Etapas e hito de la semana (sin pantalla: lo prueban los tests) |
+| `js/fuerza.js` | Ejercicios y días de fuerza (sin pantalla: lo prueban los tests) |
 | `js/actividad.js` | Modelo de actividad, lectura de GPX, TCX y FIT, duplicados (sin pantalla: lo prueban los tests) |
 | `js/almacen.js` | Actividades guardadas en IndexedDB |
 | `js/importar.js` | Abre los archivos y comprimidos |
 | `js/config.js` | Configuración por pasos |
 | `js/registro.js` | Formulario de registro, cierre de semana e historial |
 | `js/connect.js` | Pantallas de importación y de cada actividad |
+| `js/suite.js` | Conexión con Plato |
+| `js/guia.js` | Tarjetas del camino, el hito y la fuerza |
+| `js/carreras.js` | Sugerencias, registro y resultado de carreras |
 | `js/ui.js` | Pantallas Hoy, Plan y Ajustes |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Para instalarla y usarla sin conexión |
 | `vendor/` | Lector de FIT (`fit-file-parser` 7.1.0, MIT), sin modificar |
-| `tests/` | Pruebas (`run.js`; la importación, en `actividades.js`) |
+| `tests/` | Pruebas (`run.js`; la importación, en `actividades.js`; etapas, carreras y fuerza, en `metas.js`) |
 
 ## Probarla en el ordenador
 

@@ -9,7 +9,7 @@
   --accent:#0E7C6B; --accent-2:#0A6255; --accent-ink:#FFFFFF; --accent-soft:#DDF1EC;
   --hard:#C9442B; --hard-soft:#FBE7E2; --long:#3E58C4; --long-soft:#E5E9FA;
   --warn:#A8661C; --warn-soft:#FBF0E1; --ok:#2B7A57;
-  --ph-base:#8FC9BC; --ph-construccion:#2FA08B; --ph-pico:#0E6E5F; --ph-taper:#E0A458; --ph-carrera:#C9442B; --ph-mantenimiento:#9AA8A4;
+  --ph-base:#8FC9BC; --ph-construccion:#2FA08B; --ph-pico:#0E6E5F; --ph-taper:#E0A458; --ph-carrera:#C9442B; --ph-mantenimiento:#9AA8A4; --ph-recuperacion:#7C9BD6;
   --r-xl:22px; --r-lg:16px; --r-md:12px; --r-sm:8px;
   --sh-1:0 1px 2px rgba(18,24,22,.06),0 1px 1px rgba(18,24,22,.03);
   --sh-2:0 14px 34px -14px rgba(18,24,22,.25),0 2px 6px rgba(18,24,22,.06);
@@ -164,6 +164,31 @@ details.week.done summary{opacity:.6}
 table.paces{width:100%;border-collapse:collapse;font-size:.92rem}
 table.paces td{padding:7px 0;border-top:1px solid var(--line)}
 table.paces td:last-child{text-align:right;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:10px}
+
+/* Camino, hito de la semana y fuerza */
+.path{list-style:none;margin:12px 0 4px;padding:0}
+.path li{display:grid;grid-template-columns:22px 1fr;gap:12px;padding-bottom:14px;position:relative}
+.path li:last-child{padding-bottom:0}
+.path li:not(:last-child)::before{content:"";position:absolute;left:10px;top:20px;bottom:-2px;width:2px;background:var(--line)}
+.path .dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);background:var(--surface);color:var(--accent-ink);font-size:.75rem;font-weight:800;display:grid;place-items:center}
+.path .next .dot{border-color:var(--accent)}
+.path .done .dot{background:var(--accent);border-color:var(--accent)}
+.path .goal .dot{border-color:var(--hard)}
+.path .goal.done .dot{background:var(--hard)}
+.path .x{display:block;font-size:.84rem;color:var(--muted)}
+.goalbar{display:grid;grid-template-columns:76px 1fr auto;gap:10px;align-items:center;font-size:.86rem;margin-top:9px}
+.goalbar .track{height:8px;border-radius:99px;background:var(--surface-3);overflow:hidden}
+.goalbar .track i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.goalbar b{font-variant-numeric:tabular-nums}
+.ex summary{cursor:pointer;font-weight:650;padding:8px 0;color:var(--accent)}
+.exi{border-top:1px solid var(--line);padding:10px 0}
+.exi p{margin:3px 0 0}
+.exi .q{font-weight:700;white-space:nowrap}
+.exi .row{flex-wrap:nowrap;align-items:flex-start}
+a.btn{text-decoration:none}
+.race{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.race .x{display:block;font-size:.84rem;color:var(--muted)}
+.race .mini{margin:0;flex:none;min-height:36px}
 
 /* Registro e historial */
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}

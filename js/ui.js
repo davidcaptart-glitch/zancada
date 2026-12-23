@@ -29,6 +29,7 @@ function applyTheme() {
 /* ---------- Pintar ---------- */
 function render() {
   applyTheme();
+  suiteSync();
   if (!S.config || !S.plan) { openWizard(false); return; }
   document.body.classList.remove("wizard");
   const upd = autoClose(S.plan, S.config, S.log, todayISO());
@@ -37,9 +38,9 @@ function render() {
   nav.hidden = false;
   nav.querySelectorAll("button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === currentTab ? "page" : "false"));
   const g = S.config.goal;
-  document.getElementById("sub").textContent = goalLabel(g) + (g.date ? " · " + shortDate(g.date) : "");
+  document.getElementById("sub").textContent = goalLabel(g) + (goalDate(S.plan, S.config) ? " · " + shortDate(goalDate(S.plan, S.config)) : "");
   const main = document.getElementById("main");
-  main.innerHTML = R ? renderLogForm() : C ? renderConnect() : currentTab === "historial" ? renderHistorial() : currentTab === "plan" ? renderPlan() : currentTab === "ajustes" ? renderAjustes() : renderHoy();
+  main.innerHTML = R ? renderLogForm() : K ? renderRaceForm() : C ? renderConnect() : currentTab === "historial" ? renderHistorial() : currentTab === "plan" ? renderPlan() : currentTab === "ajustes" ? renderAjustes() : renderHoy();
 }
 
 function zoneBlock(s) {
@@ -78,30 +79,28 @@ function renderHoy() {
   const day = selectedDay && week.sessions.some(s => s.date === selectedDay) ? selectedDay : today;
   const s = week.sessions.find(x => x.date === day) || week.sessions[0];
   const label = day === today ? "Hoy · " + longDate(day) : longDate(day).replace(/^./, c => c.toUpperCase());
-  let html = pendingCard() + closeCard() + sessionCard(s, label);
+  let html = pendingCard() + closeCard() + suiteCard(s) + sessionCard(s, label);
   if (day === today && !s.km) {
     const nx = nextSession(plan, today);
     if (nx) html += `<p class="muted small" style="margin:-4px 4px 14px">Próxima: <b>${esc(nx.title)}</b> el ${esc(longDate(nx.date))} · ${qtyMain(nx)}</p>`;
   }
-  html += lastClosureCard();
+  html += strengthCard(day) + weekGoalCard(week) + lastClosureCard();
   // Semana actual
-  const done = weekActual(week);
   html += `<section class="card">
     <div class="row between"><h3>Semana ${week.n} de ${plan.weeks.length}</h3>
       <span class="tag phase"><i style="background:${PHASE_COLOR(week.phase)}"></i>${PHASE_LABEL[week.phase]}${phaseNote(week)}</span></div>
-    <p class="small muted">${esc(week.relief ? "Semana de carga reducida: menos volumen y sin día de calidad." : week.cutback ? "Semana de descarga: menos volumen para asimilar lo hecho." : PHASE_HELP[week.phase])}</p>
+    <p class="small muted">${esc(week.race ? "Semana con carrera: menos volumen antes y descanso después." : week.relief ? "Semana de carga reducida: menos volumen y sin día de calidad." : week.cutback ? "Semana de descarga: menos volumen para asimilar lo hecho." : PHASE_HELP[week.phase])}</p>
     <div class="strip" role="group" aria-label="Días de la semana">
       ${week.sessions.map(x => `<button type="button" data-day="${x.date}" class="${x.intensity} ${x.date === today ? "today" : ""} ${x.date < today ? "past" : ""}" aria-pressed="${x.date === day ? "true" : "false"}" aria-label="${esc(DAYS[x.dow] + ": " + x.title + (x.km ? ", " + qtyMain(x) : "") + dayMark(x.date)[1])}">
         ${DSHORT[x.dow]}<b>${parseISO(x.date).getDate()}</b><i>${dayMark(x.date)[0]}</i></button>`).join("")}
     </div>
-    <p class="small muted" style="margin-top:10px">Esta semana: <b>${qtyMain(week)}</b>${done.km ? " · llevas " + qtyMain(done) : ""}</p>
   </section>`;
   // Cuenta atrás
-  const g = S.config.goal;
-  if (g.date && g.date >= today) {
-    const n = daysBetween(today, g.date);
-    html += `<section class="card"><p class="eyebrow">Carrera</p><div class="big">${n === 0 ? "¡Hoy!" : n} <small>${n === 0 ? "" : n === 1 ? "día" : "días"}</small></div>
-      <p class="muted small">${esc(goalLabel(g))} · ${esc(longDate(g.date))}${plan.paces ? " · previsión con tu marca: " + fmtTime(plan.paces.prediccion) : ""}</p></section>`;
+  const g = S.config.goal, end = goalDate(plan, S.config);
+  if (end && end >= today) {
+    const n = daysBetween(today, end);
+    html += `<section class="card"><p class="eyebrow">${g.date ? "Carrera" : "Tu reto"}</p><div class="big">${n === 0 ? "¡Hoy!" : n} <small>${n === 0 ? "" : n === 1 ? "día" : "días"}</small></div>
+      <p class="muted small">${esc(goalLabel(g))} · ${esc(longDate(end))}${plan.paces ? " · previsión con tu marca: " + fmtTime(plan.paces.prediccion) : ""}</p></section>`;
   }
   return html;
 }
@@ -111,7 +110,7 @@ function dayMark(iso) {
   const e = logOn(S.log, iso);
   return e ? (e.status === "done" ? ["✓", ", hecha"] : ["×", ", no hecha"]) : ["", ""];
 }
-function phaseNote(w) { return w.relief ? " · carga reducida" : w.cutback ? " · descarga" : ""; }
+function phaseNote(w) { return w.race ? " · carrera" : w.relief ? " · carga reducida" : w.cutback ? " · descarga" : ""; }
 
 function weeklyChart(plan, today) {
   const W = 320, H = 120, padB = 16, n = plan.weeks.length;
@@ -141,9 +140,9 @@ function planMark(s, today) {
 function renderPlan() {
   const plan = S.plan, cfg = S.config, today = todayISO();
   const phasesUsed = [...new Set(plan.weeks.map(w => w.phase))];
-  let html = `<section class="card">
-    <div class="row between"><h2>${esc(goalLabel(cfg.goal))}</h2><span class="muted small">${plural(plan.weeks.length, "semana")}</span></div>
-    <p class="muted small">${cfg.goal.date ? "Carrera el " + esc(longDate(cfg.goal.date)) : "Sin fecha: progresión hasta cubrir la distancia"} · tirada más larga ${qtyMain({ km: plan.summary.longestKm, min: plan.summary.longestMin || 0 })}</p>
+  let html = pathCard() + racesCard() + `<section class="card">
+    <div class="row between"><h2>Volumen por semana</h2><span class="muted small">${plural(plan.weeks.length, "semana")}</span></div>
+    <p class="muted small">Tirada más larga: ${qtyMain({ km: plan.summary.longestKm, min: plan.summary.longestMin || 0 })}</p>
     <div class="phasebar" aria-hidden="true">${plan.weeks.map(w => `<i style="flex:1;background:${PHASE_COLOR(w.phase)};opacity:${w.cutback ? .55 : 1}"></i>`).join("")}</div>
     <div class="legend">${phasesUsed.map(p => `<span><i style="background:${PHASE_COLOR(p)}"></i>${PHASE_LABEL[p]}</span>`).join("")}<span><i style="background:var(--muted);opacity:.5"></i>Descarga</span></div>
     ${weeklyChart(plan, today)}
@@ -152,17 +151,15 @@ function renderPlan() {
   const cur = weekOf(plan, today);
   for (const w of plan.weeks) {
     const isCur = cur && cur.n === w.n, past = addDaysISO(w.start, 6) < today;
-    const runs = w.sessions.filter(s => s.km > 0);
-    const kinds = { suave: 0, calidad: 0, larga: 0, carrera: 0 };
-    runs.forEach(s => kinds[s.type]++);
+    const str = strengthWeek(plan, cfg, w);
     html += `<details class="week${isCur ? " current" : ""}${past ? " done" : ""}"${isCur ? " open" : ""}>
       <summary><span class="n">S${w.n}</span>
         <span class="grow"><span class="tag phase"><i style="background:${PHASE_COLOR(w.phase)}"></i>${PHASE_LABEL[w.phase]}${phaseNote(w)}</span>
-          <span class="small muted" style="display:block;margin-top:3px">${esc(shortDate(w.start))} · ${plural(runs.length, "sesión", "sesiones")}${kinds.calidad ? " · 1 de calidad" : ""}</span></span>
+          <span class="small muted" style="display:block;margin-top:3px"><b>${esc(weekMilestone(plan, cfg, w.n - 1))}</b><br>${esc(shortDate(w.start))} · ${esc(targetLine(w))}</span></span>
         <span class="km">${qtyMain(w)}</span></summary>
       ${w.sessions.map(s => `<div class="sess ${s.type}${s.date === today ? " today" : ""}">
         <div class="d">${DSHORT[s.dow]}<b>${parseISO(s.date).getDate()}</b></div>
-        <div><div class="t">${esc(s.title)}${s.km ? ` <span class="tag ${s.type}">${TYPE_LABEL[s.type]}</span>` : ""}</div>${s.detail ? `<div class="x">${esc(s.detail)}</div>` : ""}</div>
+        <div><div class="t">${esc(s.title)}${s.km ? ` <span class="tag ${s.type}">${TYPE_LABEL[s.type]}</span>` : ""}</div>${s.detail ? `<div class="x">${esc(s.detail)}</div>` : ""}${strengthLine(s.date, str)}</div>
         <div class="q">${qtyMain(s)}${planMark(s, today)}</div></div>`).join("")}
     </details>`;
   }
@@ -178,12 +175,13 @@ function renderAjustes() {
   <section class="card">
     <h2>Tu configuración</h2>
     <dl class="sum">
-      <dt>Objetivo</dt><dd>${esc(goalLabel(c.goal))}${c.goal.date ? " · " + esc(longDate(c.goal.date)) : " · sin fecha"}</dd>
+      <dt>Objetivo</dt><dd>${esc(goalLabel(c.goal))}${c.goal.date ? " · " + esc(longDate(c.goal.date)) : goalDate(p, c) ? " · hacia el " + esc(longDate(goalDate(p, c))) : " · sin fecha"}</dd>
       <dt>Nivel al empezar</dt><dd>${fmtKm(c.level.weeklyKm)}/sem · larga ${fmtKm(c.level.longestKm)}${c.level.mark ? " · " + esc(fmtKm(c.level.mark.distKm)) + " en " + fmtTime(c.level.mark.sec) : ""}</dd>
-      <dt>Volumen deseado</dt><dd>${c.volume.unit === "km" ? fmtKm(c.volume.value) : fmtMin(c.volume.value)} por semana</dd>
+      <dt>Volumen deseado</dt><dd>${c.volume.unit === "km" ? fmtKm(c.volume.value) : fmtMin(c.volume.value)} por semana como mucho${c.volume.auto ? " (recomendado)" : ""}</dd>
       <dt>Días</dt><dd>${c.days.map(i => DSHORT[i]).join(", ")} · larga el ${DAYS[c.longDay].toLowerCase()}</dd>
       <dt>Limitaciones</dt><dd>${esc(limTxt)}${lim.notes ? `<br><span class="muted small">${esc(lim.notes)}</span>` : ""}</dd>
       <dt>Equipamiento</dt><dd>${esc(eq)}</dd>
+      <dt>Fuerza</dt><dd>${esc(strengthSummary(c, p.qualityDay))}</dd>
       <dt>Plan creado</dt><dd>${esc(longDate(p.start))}</dd>
     </dl>
     <button class="btn block" data-act="edit">Cambiar configuración</button>
@@ -197,6 +195,7 @@ function renderAjustes() {
       <tr><td>Series</td><td>${fmtPace(p.paces.intervalos)}</td></tr>
     </table></section>` : `<section class="card"><h3>Ritmos</h3><p class="small muted">Sin una marca reciente te guío por sensaciones: zona, esfuerzo de 1 a 10 y si puedes hablar. Si añades una marca en la configuración verás también ritmos.</p></section>`}
   ${connectCard()}
+  ${suitePlatoCard()}
   <section class="card">
     <h3>Copia de seguridad</h3>
     <p class="small muted">Tus datos solo están en este móvil. Guarda una copia de vez en cuando. Incluye el resumen de tus actividades, no los recorridos.</p>
@@ -230,7 +229,7 @@ function renderAjustes() {
 function onClick(e) {
   if (document.body.classList.contains("wizard")) return;
   const tab = e.target.closest("nav.tabs button");
-  if (tab) { currentTab = tab.dataset.tab; selectedDay = null; R = null; C = null; render(); window.scrollTo(0, 0); return; }
+  if (tab) { currentTab = tab.dataset.tab; selectedDay = null; R = null; C = null; K = null; render(); window.scrollTo(0, 0); return; }
   const day = e.target.closest("[data-day]");
   if (day) { selectedDay = day.dataset.day; render(); return; }
   const th = e.target.closest("[data-theme-set]");
@@ -247,6 +246,7 @@ function onClick(e) {
     save(); render(); window.scrollTo(0, 0);
     toast("Semana " + w.n + " cerrada");
   }
+  else if (act === "plato") suiteFile();
   else if (act === "export") { exportFile(); toast("Copia guardada en Descargas"); }
   else if (act === "import") document.getElementById("importFile").click();
   else if (act === "restore") {
@@ -282,17 +282,18 @@ if (typeof document !== "undefined") {
   // Si el día cambia con la app abierta, se repinta al volver
   let lastDay = todayISO();
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && todayISO() !== lastDay) { lastDay = todayISO(); selectedDay = null; if (!R && !C && !document.body.classList.contains("wizard")) render(); }
+    if (document.visibilityState === "visible" && todayISO() !== lastDay) { lastDay = todayISO(); selectedDay = null; if (!R && !C && !K && !document.body.classList.contains("wizard")) render(); }
   });
   render();
-  loadActs().then(() => { if (ACTS.length && !R && !C && !document.body.classList.contains("wizard")) render(); });
+  suiteCheck();
+  loadActs().then(() => { suiteSync(); if (ACTS.length && !R && !C && !K && !document.body.classList.contains("wizard")) render(); });
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     let reloading = false;
     const hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (!hadController || reloading) return;
       reloading = true;
-      if (!R && !C && !document.body.classList.contains("wizard")) location.reload();
+      if (!R && !C && !K && !document.body.classList.contains("wizard")) location.reload();
     });
     navigator.serviceWorker.register("sw.js").catch(() => { /* sin service worker: la app funciona igual con conexión */ });
   }

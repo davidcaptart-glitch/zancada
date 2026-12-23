@@ -12,7 +12,6 @@ function auditPlan(plan, cfg, opts) {
   const fixed = s => (opts.today && s.date < opts.today) || (opts.log || []).some(e => e.date === s.date);
   const raceKm = w => w.sessions.reduce((a, s) => a + (s.type === "carrera" ? s.km : 0), 0);
   const longs = [], vols = [];
-  let races = 0;
 
   for (let i = 0; i < plan.weeks.length; i++) {
     const w = plan.weeks[i];
@@ -20,7 +19,6 @@ function auditPlan(plan, cfg, opts) {
     if (dow(w.start) !== 0 || (i && daysBetween(plan.weeks[i - 1].start, w.start) !== 7)) err(w, "no sigue a la anterior");
     if (w.sessions.some(s => !Number.isFinite(s.km) || s.km < 0 || (s.km > 0 && !(s.min > 0)))) { err(w, "hay cantidades que no se entienden"); break; }
     const runs = w.sessions.filter(s => s.km > 0 && s.type !== "carrera"), open = i >= closed.length ? runs.filter(s => !fixed(s)) : [];
-    races += w.sessions.filter(s => s.type === "carrera").length;
 
     if (open.some(s => !days.includes(dow(s.date)))) err(w, "hay carrera en un día que no elegiste");
     const quality = runs.filter(s => s.type === "calidad");
@@ -40,12 +38,14 @@ function auditPlan(plan, cfg, opts) {
     }
     // Volumen: sin saltos sobre el máximo de las cuatro semanas anteriores (las que están a medias no cuentan)
     const own = w.km - raceKm(w), partial = w.sessions.some(s => s.type === "antes"), before = vols.slice(-4).filter(v => v != null);
-    if (open.length && before.length && own > Math.max(...before) * 1.12 + 3) err(w, "el volumen salta a " + fmtKm(own));
+    if (before.length && i < 4) before.push(cfg.level.weeklyKm || 0);        // al empezar cuenta lo que ya corrías
+    if (open.length && before.length && own > Math.max(Math.max(...before) * 1.12 + 3, cfg.days.length * 2 + 1.5)) err(w, "el volumen salta a " + fmtKm(own));
     vols.push(partial ? null : own);
     longs.push(Math.max(0, closed[i] && closed[i].longest || 0, ...runs.map(s => s.km)));
   }
-  const race = cfg.goal.date;
-  if (races !== (race ? 1 : 0) || (race && !plan.weeks[plan.weeks.length - 1].sessions.some(s => s.type === "carrera" && s.date === race))) err(null, "La carrera no está en su fecha");
+  const race = cfg.goal.date || plan.raceDate || null;
+  const raceDates = plan.weeks.flatMap(w => w.sessions.filter(s => s.type === "carrera").map(s => s.date)), known = new Set(cleanRaces(cfg.races).map(r => r.date));
+  if (race && !raceDates.includes(race) || raceDates.some(d => d !== race && !known.has(d) && !(opts.today && d < opts.today))) err(null, "Hay una carrera fuera de su fecha");
 
   if (plan.qualityDay != null) {
     const x = Math.abs(plan.qualityDay - cfg.longDay);

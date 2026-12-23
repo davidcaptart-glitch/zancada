@@ -27,7 +27,7 @@ El orden real cruza las fases: las fases agrupan por tema, no por calendario.
 | F1.4 | Tests automáticos en GitHub antes de publicar | 1 | Medio | Baja | – | 10 min | – | Con un test en rojo no se publica |
 | F1.5 | Sesiones por pasos | 2 | Alto | Media | – | 40 min | 3 | Cada sesión de calidad tiene pasos que suman su duración; crédito visible a Zoned si se usan las suyas |
 | F1.6 | Cambio puntual de días | 2 | Alto | Media | F1.3 | 25 min | – | Mover una sesión no junta dos días duros ni acumula lo no hecho |
-| F1.7 | Resultado de carrera y recuperación | 2 | Medio | Baja | – | 20 min | 5 | Al terminar se ofrece recuperación y se actualiza la marca, con confirmación |
+| F1.7 ✅ | Resultado de carrera y recuperación | 2 | Medio | Baja | – | 20 min | 5 | Al terminar se ofrece recuperación y se actualiza la marca, con confirmación |
 
 ## Fase 2 · Inteligencia deportiva
 
@@ -53,7 +53,7 @@ El orden real cruza las fases: las fases agrupan por tema, no por calendario.
 | F3.5 | GPX: perfil, cuestas y favoritos | 3 | Medio | Media | F3.2 | 35 min | 9 | Funciona sin conexión |
 | F3.6 | Rutas circulares | 3 | Medio | Media | Condiciones del servicio | 40 min | 16, 17 | Pide permiso antes de enviar el punto de salida |
 | F3.7 | Strava (C4) | – | – | Alta | **Respuesta escrita de Strava** | – | – | Bloqueada: ver [condiciones](ZANCADA_CONNECT.md#4-condiciones-de-uso) |
-| F3.8 | Contrato con Plato, Dominada y Táper | 2 | Medio | Baja | – | 20 min | – | Esquema versionado y documentado |
+| F3.8 ✅ | Contrato con Plato, que coordina Dominada y Táper | 2 | Medio | Baja | – | 20 min | – | Esquema versionado y documentado |
 
 COROS, Polar, Suunto y Garmin empresa: cuando haya producto que lo justifique. Apple Health y Health Connect: solo con app nativa. Mientras tanto, importar archivos cubre las marcas que permitan exportarlos.
 

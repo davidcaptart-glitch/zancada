@@ -43,6 +43,7 @@ const run = code => vm.runInContext(code, ctx);
 // Las funciones que se llaman miles de veces, directas (compilar cada llamada tardaba casi un minuto)
 const [daysBetween, dow, addDaysISO, generatePlan, makeEntry, autoClose] = ["daysBetween", "dow", "addDaysISO", "generatePlan", "makeEntry", "autoClose"].map(run);
 const APP_VERSION = run("APP_VERSION");
+check(scripts[scripts.length - 1].file === "js/ui.js", "ui.js se carga el último: pinta la primera pantalla y necesita a los demás");
 check(scripts.every(s => s.v === APP_VERSION), "el ?v= de index.html coincide con APP_VERSION");
 const css = [...html.matchAll(/href="(css\/[^"?]+)\?v=(\d+)"/g)];
 check(css.every(m => Number(m[2]) === APP_VERSION), "el ?v= del CSS coincide con APP_VERSION");
@@ -90,7 +91,7 @@ const LEVELS = [{ weeklyKm: 0, longestKm: 0 }, { weeklyKm: 12, longestKm: 6 }, {
 const VOLS = [{ unit: "km", value: 20 }, { unit: "km", value: 45 }, { unit: "km", value: 90 }, { unit: "min", value: 180 }, { unit: "min", value: 420 }];
 const DATES = [null, "2027-01-24", "2027-04-18", "2027-10-31"];
 const LIMITS = [{ zones: [], noHills: false, noIntervals: false, notes: "" }, { zones: ["Rodilla"], noHills: true, noIntervals: true, notes: "" }];
-const ORDER = ["base", "construccion", "pico", "taper", "carrera"];
+const ORDER = ["base", "construccion", "pico", "taper", "carrera", "recuperacion"];
 let cases = 0, caseN = 0;
 
 for (const distKm of DISTS) for (const days of DAYSETS) for (const lv of LEVELS) for (const vol of VOLS) for (const date of DATES) for (const lim of LIMITS) {
@@ -137,23 +138,31 @@ for (const distKm of DISTS) for (const days of DAYSETS) for (const lv of LEVELS)
     // Progresión: nunca un salto grande respecto a la última semana normal
     const own = w.km - (w.sessions.find(s => s.type === "carrera") || { km: 0 }).km;
     // (la primera semana puede ser parcial si empiezas a mitad de semana: no cuenta como referencia)
-    if (prevV != null && !w.cutback && w.phase !== "carrera" && own > prevV * 1.12 + 3) errs.push(`S${w.n}: salta de ${prevV} a ${own}`);
+    if (prevV != null && !w.cutback && w.phase !== "carrera" && w.phase !== "recuperacion" && own > prevV * 1.12 + 3) errs.push(`S${w.n}: salta de ${prevV} a ${own}`);
     if (!w.cutback) prevV = w.sessions.some(s => s.type === "antes") ? null : own;
     if (w.cutback && i > 0 && own > p.weeks[i - 1].km) errs.push(`S${w.n}: la descarga no baja`);
     if (w.phase !== "carrera") peakV = Math.max(peakV, own);
     if (own > Math.max(vTarget, cfg.days.length * 3) + 3) errs.push(`S${w.n}: ${own} km, por encima de lo pedido (${vTarget.toFixed(1)})`);
   });
+  const goalW = p.weeks.findIndex(w => w.phase === "carrera"), rec = goalW < 0 ? [] : p.weeks.slice(goalW + 1);
+  if (goalW >= 0 && (rec.length !== (distKm <= 12 ? 1 : distKm <= 25 ? 2 : 3) || rec.some(w => w.phase !== "recuperacion" || w.sessions.some(s => s.type === "calidad" || s.type === "carrera") || w.km > peakV * 0.75 + days.length * 0.5) || rec.flatMap(w => w.sessions).some(s => s.km && daysBetween(p.raceDate, s.date) <= run(`raceRules(${distKm}).rest`)))) errs.push("la recuperación tras la carrera no cuadra");
   if (date) {
-    const last = p.weeks[p.weeks.length - 1];
+    const last = p.weeks[goalW];
     const race = last.sessions.find(s => s.type === "carrera");
     if (last.phase !== "carrera" || !race || race.date !== date) errs.push("la última semana no tiene la carrera en su fecha");
     if (p.weeks.filter(w => w.sessions.some(s => s.type === "carrera")).length !== 1) errs.push("hay más de una carrera");
     const tapers = p.weeks.filter(w => w.phase === "taper" || w.phase === "carrera");
     if (tapers.some(w => w.km - (w.sessions.find(s => s.type === "carrera") || { km: 0 }).km > peakV + 0.01)) errs.push("el taper no baja");
   } else {
-    if (p.weeks.some(w => w.sessions.some(s => s.type === "carrera"))) errs.push("carrera sin fecha");
-    if (p.summary.reachedWeek && p.weeks[p.weeks.length - 1].phase !== "mantenimiento") errs.push("sin fecha y no acaba en mantenimiento");
-    if (p.summary.reachedWeek && p.weeks.length !== p.summary.reachedWeek + 3) errs.push("mantenimiento de más o de menos");
+    const last = p.weeks[goalW < 0 ? p.weeks.length - 1 : goalW], race = last.sessions.find(s => s.type === "carrera"), before = Math.max(...p.weeks.slice(0, goalW < 0 ? undefined : goalW).flatMap(w => w.sessions.map(s => s.km)));
+    if (p.raceDate) {
+      if (!race || race.date !== p.raceDate || race.dow !== cfg.longDay || last.phase !== "carrera") errs.push("sin fecha y no acaba corriendo la distancia el día de la larga");
+      if (before < distKm * 0.42) errs.push(`se corre la distancia con una larga de solo ${before} km`);
+    } else {
+      if (race) errs.push("carrera sin fecha de llegada");
+      if (!p.warnings.length) errs.push("no se llega a la distancia y no se explica");
+      if (p.summary.reachedWeek && last.phase !== "mantenimiento") errs.push("no acaba en mantenimiento");
+    }
   }
   if (VERBOSE) console.log((errs.length ? "✗ " : "✓ ") + name + ` → ${p.weeks.length} sem, pico ${p.summary.peakKm} km, larga ${p.summary.longestKm} km`);
   check(!errs.length, `${name}: ${errs.slice(0, 3).join(" · ")}`);
@@ -257,7 +266,7 @@ check(run("longCap(0)") === Infinity && run("longCap(2)") === 3 && run("longCap(
     ["sesión demasiado larga", p => { p.weeks[5].sessions[6].km = 25; }], ["cantidad imposible", p => { p.weeks[3].sessions[6].km = NaN; }],
     ["día no elegido", p => { Object.assign(p.weeks[2].sessions[0], { type: "suave", title: "Rodaje suave", km: 5, min: 30 }); }],
     ["dos días de calidad", p => { p.weeks[10].sessions.filter(s => s.km).forEach(s => { s.type = "calidad"; }); }],
-    ["sin carrera", p => { p.weeks[p.weeks.length - 1].sessions.forEach(s => { if (s.type === "carrera") s.type = "suave"; }); }],
+    ["sin carrera", p => { p.weeks.find(w => w.phase === "carrera").sessions.forEach(s => { if (s.type === "carrera") s.type = "suave"; }); }],
     ["falta una semana", p => { p.weeks.splice(4, 1); }], ["semana sin días", p => { p.weeks[4].sessions.pop(); }], ["sin semanas", p => { p.weeks = []; }]
   ];
   for (const [n, f] of spoil) { ctx.P = JSON.parse(JSON.stringify(run("generatePlan(c1)"))); f(ctx.P); check(run("auditPlan(P, c1).errores.length") > 0, "el auditor rechaza: " + n); }
@@ -302,14 +311,35 @@ for (const distKm of [5, 10, 21.0975, 42.195]) for (const days of DAYSETS) for (
     if (c.action === "baja" && i && own > Math.max(w.km * 0.8 + 1.5, floor)) errs.push(at + `no baja (${w.km} → ${own})`);
     if (c.action === "repite" && i && own > Math.max(top, floor) + 1 + days.length * 0.25) errs.push(at + `sube (${top} → ${own})`);
     if (nx.cutback && (nx.relief || w.relief || (i && plan.weeks[i - 1].relief))) errs.push(at + "descarga encima de una semana reducida");
-    if (!w.cutback && i && !w.phase.match(/taper|carrera/) && own > w.km * 1.12 + 3) errs.push(at + `salta (${w.km} → ${own})`);
+    if (!w.cutback && i && !w.phase.match(/taper|carrera|recuperacion/) && own > w.km * 1.12 + 3) errs.push(at + `salta (${w.km} → ${own})`);
   }
-  const last = plan.weeks[plan.weeks.length - 1];
-  if (date && !last.sessions.some(s => s.type === "carrera" && s.date === date)) errs.push("se pierde la carrera");
+  if (date && !plan.weeks.some(w => w.sessions.some(s => s.type === "carrera" && s.date === date))) errs.push("se pierde la carrera");
   sims++;
   check(!errs.length, `simulación ${distKm} km · ${date || "sin fecha"} · días ${days.join("")} · ${lv.weeklyKm} km/sem · ${mode}: ${errs.slice(0, 3).join(" · ")}`);
 }
 check(sims > 300, `se simulan más de 300 planes enteros (${sims})`);
+
+/* ---------- Conexión con Plato ---------- */
+if (!PART) {
+  run(`var sP = generatePlan({ goal: { distKm: 10, date: null }, startDate: "2026-12-07", days: [1, 3, 6], longDay: 6, level: { weeklyKm: 20, longestKm: 8, mark: null }, volume: { unit: "km", value: 25 }, limits: { zones: [], noHills: false, noIntervals: false, notes: "" }, equipment: {} })`);
+  const load = (log, acts, today = "2026-12-15") => JSON.parse(run(`JSON.stringify(suiteLoad({ log: cleanLog(${JSON.stringify(log)}), plan: sP }, ${JSON.stringify(acts)}, "${today}"))`));
+  const at = (l, d) => l.find(x => x.fecha === d), id = "a-" + "0".repeat(24) + "-0";
+  const done = (date, km, type, more) => Object.assign({ date, status: "done", km, min: km * 6, realKm: true, feel: "plan", planned: { title: "x", type, km, min: 50 }, notes: "rodilla", activityIds: [] }, more);
+  const l = load([done("2026-12-13", 9, "larga"), done("2026-12-10", 6, "calidad", { activityIds: [id] }), { date: "2026-12-08", status: "skip" }, done("2026-11-01", 5, "suave")],
+    [{ id, localDate: "2026-12-10", distanceM: 6000, caloriesKcal: 480 }, { id: "a-x", localDate: "2026-12-12", distanceM: 5000 }]);
+  check(at(l, "2026-12-13").tipo === "tirada_larga" && at(l, "2026-12-13").km === 9 && at(l, "2026-12-13").estado === "realizada", "Plato: la tirada larga hecha");
+  check(at(l, "2026-12-10").intensidad === "dura" && at(l, "2026-12-10").kcal === 480 && !at(l, "2026-12-13").kcal, "Plato: series con las kcal del reloj");
+  check(at(l, "2026-12-08").tipo === "descanso" && !at(l, "2026-11-01"), "Plato: la no hecha es descanso y lo antiguo no va");
+  check(at(l, "2026-12-12").km === 5 && at(l, "2026-12-12").estado === "realizada", "Plato: la importada sin valorar también va");
+  const next = l.filter(x => x.estado === "planificada");
+  check(next.length === 14 && next.filter(x => x.tipo !== "descanso").length === 6 && next.every(x => x.tipo === "descanso" || x.km > 0), "Plato: dos semanas previstas, con km y descansos");
+  check(load([done("2026-12-15", 4, "suave")], []).filter(x => x.fecha === "2026-12-15").length === 1, "Plato: lo hecho hoy no se repite como previsto");
+  check(!/rodilla|pain|notes|min"/.test(JSON.stringify(l)), "Plato: sin notas ni molestias");
+  const adv = (d, week) => run(`suiteAdvice(sessionOn(sP, "${d}"), suiteReadWeek(${JSON.stringify(week)}), "${d}")`);
+  const wk = d => ({ esquema: "plato.semana.v1", datos: [{ fecha: d, pierna_dura: true }, null] });
+  check(adv("2026-12-20", wk("2026-12-19")).includes("más despacio"), "Plato: aviso tras pierna dura");
+  check(adv("2026-12-20", wk("2026-12-18")) === "" && adv("2026-12-20", null) === "" && adv("2026-12-19", wk("2026-12-18")) === "", "Plato: sin motivo no avisa");
+}
 
 /* ---------- Calendario ---------- */
 const ics = run('planToICS(p1, c1, "2026-12-20")');
@@ -321,6 +351,7 @@ check((ics.match(/BEGIN:VEVENT/g) || []).length === new Set(ics.match(/UID:.*/g)
 /* ---------- Resultado ---------- */
 function memoryStorage() { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; }
 // La importación de archivos, en una sola de las partes
+require("./metas.js")({ ctx, run, check, near, baseCfg, PART, PARTS });
 (PART ? Promise.resolve() : require("./actividades.js")({ ctx, run, check, near, ROOT })).catch(e => check(false, "importación: " + (e && e.stack || e))).then(() => {
 console.log(`Parte ${PART + 1}/${PARTS}: ✓ ${ok} comprobaciones · ✗ ${fails.length} fallos (${cases} planes, ${sims} simulaciones)`);
 if (fails.length) { console.log((VERBOSE ? fails : fails.slice(0, 25)).map(f => "  ✗ " + f).join("\n")); process.exit(1); }

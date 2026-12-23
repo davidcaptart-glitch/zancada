@@ -50,7 +50,8 @@ function evaluateWeek(week, log, inMinutes, prev) {
   const runs = plannedRuns(week), end = addDaysISO(week.start, 6);
   const all = log.filter(e => e.date >= week.start && e.date <= end);
   const done = all.filter(e => e.status === "done");
-  const r = { planned: runs.length, done: 0, missing: 0, short: 0, hard: done.filter(e => e.feel === "duro").length, easy: done.filter(e => e.feel === "facil").length, pain: all.some(e => e.pain), zones: [...new Set(all.flatMap(e => e.zones || []))], empty: false };
+  const raced = iso => runs.some(s => s.type === "carrera" && s.date === iso);        // una carrera es dura por definición: no cuenta como aviso
+  const r = { planned: runs.length, done: 0, missing: 0, short: 0, hard: done.filter(e => e.feel === "duro" && !raced(e.date)).length, easy: done.filter(e => e.feel === "facil").length, pain: all.some(e => e.pain), zones: [...new Set(all.flatMap(e => e.zones || []))], empty: false };
   for (const s of runs) {
     const e = logOn(all, s.date);
     if (!e || e.status !== "done") r.missing++;
@@ -88,6 +89,8 @@ function closureEffect(c, next) {
   if (c.action === "baja") return "La siguiente baja de volumen y va sin día de calidad.";
   if (c.action === "pausa") return "Retomas con menos volumen y sin día de calidad.";
   if (taper) return "La siguiente ya es para llegar fresco a la carrera: no cambia.";
+  if (next.phase === "recuperacion") return "La siguiente es de recuperación tras la carrera: no cambia.";
+  if (next.race) return "La siguiente se adapta a tu carrera.";
   if (next.cutback) return "La siguiente es de descarga: no cambia.";
   if (c.action === "sube") return c.after > c.before + 0.2 ? "La siguiente sube algo más de lo previsto." : "La siguiente se queda como estaba: o ya estás en tu volumen, o subir más deprisa no conviene.";
   if (c.action === "repite") return "La siguiente no sube la carga. Lo que no hiciste no se recupera.";
@@ -116,11 +119,18 @@ function easeNext(weeks, closed, log, today) {
   const w = Object.assign({}, weeks[i], { relief: true, cutback: false, sessions, km: Math.round(sessions.reduce((a, s) => a + s.km, 0) * 10) / 10, min: Math.round(sessions.reduce((a, s) => a + (s.min || 0), 0)) });
   return weeks.map((x, k) => (k === i ? w : x));
 }
+// Sin fecha: el día en que ya se corrió la distancia, o null si sigue pendiente. Si pasó sin correrla, se busca otra fecha
+function ranOn(plan, cfg, log, today) {
+  const d = plan.raceDate;
+  if (cfg.goal.date || !d) return null;
+  const e = logOn(log, d), c = closedOf(plan)[plan.weeks.findIndex(w => d >= w.start && d <= addDaysISO(w.start, 6))];
+  return e ? (e.status === "done" ? d : null) : d < today && (!c || c.manual) ? d : null;
+}
 // Recalcula lo que queda con los cierres que hay. No toca semanas cerradas, días pasados ni sesiones apuntadas.
 function rebuildPlan(plan, cfg, log, today) {
   const closed = closedOf(plan), outcomes = {};
   closed.forEach((c, i) => { outcomes[i] = { action: c.action, zones: c.zones, longest: c.manual ? null : c.longest }; });
-  const fresh = generatePlan(cfg, { outcomes });
+  const fresh = generatePlan(cfg, { outcomes, closed: closed.length, ran: ranOn(plan, cfg, log, today) });
   const weeks = fresh.weeks.map((w, i) => {
     const old = plan.weeks[i];
     if (!old) return w;
@@ -186,6 +196,9 @@ function planToICS(plan, cfg, today) {
     L.push("BEGIN:VEVENT", "UID:" + s.date + "@zancada", "DTSTAMP:" + stamp, "DTSTART;VALUE=DATE:" + d(s.date), "DTEND;VALUE=DATE:" + d(addDaysISO(s.date, 1)),
       "SUMMARY:" + icsText(s.title + " · " + qty), "DESCRIPTION:" + icsText(desc), "TRANSP:TRANSPARENT", "END:VEVENT");
   }
+  // La fuerza, como evento aparte
+  for (const w of plan.weeks) for (const s of strengthWeek(plan, cfg, w)) if (s.date >= today) L.push("BEGIN:VEVENT", "UID:" + s.date + "-fuerza@zancada", "DTSTAMP:" + stamp, "DTSTART;VALUE=DATE:" + d(s.date), "DTEND;VALUE=DATE:" + d(addDaysISO(s.date, 1)),
+    "SUMMARY:" + icsText(s.kind === "extra" ? "Gemelo, sóleo y cadera" : "Fuerza " + s.kind.toUpperCase()), "DESCRIPTION:" + icsText("Los ejercicios están en Zancada."), "TRANSP:TRANSPARENT", "END:VEVENT");
   L.push("END:VCALENDAR");
   return L.map(icsFold).join("\r\n") + "\r\n";
 }
