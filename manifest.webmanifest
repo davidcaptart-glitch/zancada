@@ -1,0 +1,18 @@
+{
+  "name": "Zancada",
+  "short_name": "Zancada",
+  "description": "Tu plan de running, semana a semana, que se ajusta a cómo te va",
+  "lang": "es",
+  "id": "/zancada/",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#EEF1F0",
+  "theme_color": "#0E7C6B",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
