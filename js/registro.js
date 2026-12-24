@@ -162,11 +162,7 @@ function renderHistorial() {
       <span class="q">${e.status === "done" ? entryQty(e) : "–"}</span></button>`).join("")}</section>` + actsCard();
 }
 function exportICS() {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([planToICS(S.plan, S.config, todayISO())], { type: "text/calendar" }));
-  a.download = "zancada.ics";
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  saveFile("zancada.ics", "text/calendar", planToICS(S.plan, S.config, todayISO()), "Calendario descargado");
 }
 
 /* ---------- Eventos ---------- */

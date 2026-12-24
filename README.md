@@ -97,6 +97,8 @@ En **Ajustes > Zancada Connect** se importan archivos FIT, GPX y TCX, sueltos o 
 | `js/ui.js` | Pantallas Hoy, Plan y Ajustes |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Para instalarla y usarla sin conexión |
 | `vendor/` | Lector de FIT (`fit-file-parser` 7.1.0, MIT), sin modificar |
+| `android/` | La app de Android: la misma web por dentro, más la voz por los auriculares. En pruebas, ver [docs/ZANCADA_VOZ.md](docs/ZANCADA_VOZ.md) |
+| `js/voz.js` | Pantallas de la voz. Solo salen en la app de Android |
 | `landing/` | Página de descarga: `https://davidcaptart-glitch.github.io/zancada/landing/` |
 | `tests/` | Pruebas (`run.js`; la importación, en `actividades.js`; etapas, carreras y fuerza, en `metas.js`; el reloj, en `reloj.js`, `buzon.mjs` y `circuito.mjs`) |
 
@@ -119,7 +121,7 @@ Cargan los mismos scripts que `index.html`, sin navegador. Comprueban que no hay
 ## Publicar una versión nueva
 
 1. Sube el número en tres sitios: `APP_VERSION` en `js/base.js`, todos los `?v=` de `index.html` y `VERSION` y los `?v=` de `sw.js`. Las pruebas avisan si no coinciden.
-2. `node tests/run.js`, `node tests/reloj.js`, `node tests/buzon.mjs` y `node tests/circuito.mjs`
+2. `node tests/run.js`, `node tests/reloj.js`, `node tests/voz.js`, `node tests/buzon.mjs` y `node tests/circuito.mjs`
 3. Sube los cambios a GitHub. GitHub Pages publica en `https://<usuario>.github.io/zancada/`.
 
 ## Licencias

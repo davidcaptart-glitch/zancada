@@ -16,6 +16,10 @@ const CORTO = 2;            // por debajo: sube
 const DENTRO = 3;           // ha vuelto al objetivo
 const CAMBIO = 4;           // empieza otro paso
 const FIN = 5;              // sesión completa
+// Además, para la voz del móvil
+const KILOMETRO = 6;
+const PAUSA = 7;
+const SIGUE = 8;
 // Tiempos en segundos. Valores propios, para ajustar corriendo
 const FUERA_RITMO = 10;     // seguido fuera antes de avisar
 const FUERA_PULSO = 20;
@@ -239,6 +243,48 @@ function cambioTexto(antes, p) {
     if (p.objetivo == SIN_OBJETIVO) { return "Ahora, libre"; }
     var que = antes == null || p.nivel == antes.nivel ? "Ahora, " : (p.nivel > antes.nivel ? "Sube a " : "Baja a ");
     return que + objetivoTexto(p);
+}
+
+// Zona de pulso, de 1 a 5; 0 si está por debajo de la primera o no se sabe
+function zonaDe(pulso, zonas) {
+    if (pulso == null || zonas == null || zonas.size() < 6 || pulso < zonas[0]) { return 0; }
+    for (var z = 1; z < 5; z += 1) {
+        if (pulso <= zonas[z]) { return z; }
+    }
+    return 5;
+}
+
+// Lo que se manda al móvil para que lo diga. Claves cortas: va por Bluetooth. Lo lee Frases.java
+function mensaje(que, motor, antes, metros, pulsoMedio) {
+    var p = motor.paso();
+    var m = {};
+    m.put("q", que);
+    if (que == KILOMETRO) {
+        m.put("k", (metros / 1000).toNumber());
+        ponRitmo(m, media(metros, motor.t));
+        if (pulsoMedio != null) { m.put("h", pulsoMedio); }
+        return m;
+    }
+    if (que == FIN) { m.put("c", motor.saltado ? 0 : 1); }
+    if (p == null) { return m; }
+    m.put("o", p.objetivo);
+    m.put("a", p.a);
+    m.put("b", p.b);
+    if (que == CAMBIO) {
+        m.put("m", p.medida);
+        m.put("n", p.total.toNumber());
+        m.put("g", antes == null || p.nivel == antes.nivel ? 0 : (p.nivel > antes.nivel ? 1 : -1));
+    } else if (p.objetivo == POR_PULSO && motor.pulso != null) {
+        m.put("h", motor.pulso);
+        m.put("z", zonaDe(motor.pulso, motor.zonas));
+    } else if (p.objetivo == POR_RITMO) {
+        ponRitmo(m, motor.velocidad);
+    }
+    return m;
+}
+
+function ponRitmo(m, mps) {
+    if (mps != null && mps >= 0.84) { m.put("s", (1000.0 / mps + 0.5).toNumber()); }
 }
 
 function faltaTexto(motor) {

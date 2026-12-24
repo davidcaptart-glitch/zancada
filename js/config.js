@@ -263,7 +263,7 @@ function renderWizard(errors) {
   document.getElementById("sub").textContent = wzEditing ? "Cambiar configuración" : "Paso " + (wzStep + 1) + " de " + WZ.length;
   const main = document.getElementById("main");
   main.innerHTML = `
-    ${wzStep === 0 && !wzEditing ? `<div class="card hero"><h2>Hola 👋</h2><p>Zancada te prepara un plan de carrera semana a semana. Dime qué distancia quieres correr y te digo cuándo llegas, en qué etapas y qué hacer cada día.</p><p class="muted small">Sin cuenta: todo se queda en tu móvil.</p></div>` : ""}
+    ${wzStep === 0 && !wzEditing ? `<div class="card hero"><h2>Hola 👋</h2><p>Zancada te prepara un plan de carrera semana a semana. Dime qué distancia quieres correr y te digo cuándo llegas, en qué etapas y qué hacer cada día.</p><p class="muted small">Sin cuenta: todo se queda en tu móvil.</p><label class="btn block load">Ya tengo un plan: cargar mi copia<input type="file" id="importFile" accept="application/json,.json"></label></div>` : ""}
     <div class="wz-progress" aria-hidden="true"><i style="width:${Math.round((wzStep + 1) / WZ.length * 100)}%"></i></div>
     <section class="card" aria-labelledby="wz-t">
       <h2 id="wz-t">${esc(st.title)}</h2>

@@ -1,0 +1,30 @@
+plugins { id 'com.android.application' }
+
+// Un solo número de versión: el de la web
+def version = (file('../../js/base.js').getText('UTF-8') =~ /const APP_VERSION = (\d+);/)[0][1]
+
+android {
+    namespace 'app.zancada'
+    compileSdk 36
+    defaultConfig { applicationId 'app.zancada'; minSdk 29; targetSdk 36; versionCode version.toInteger(); versionName version }
+    // App personal, instalada a mano: se firma con la clave de pruebas de este ordenador
+    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.debug } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    sourceSets.main.assets.srcDir layout.buildDirectory.dir('conweb')
+}
+
+// La web de Zancada va dentro de la app: los mismos archivos, sin copias en el repositorio
+def copiaWeb = tasks.register('copiaWeb', Sync) {
+    into layout.buildDirectory.dir('conweb/web')
+    from('../../index.html')
+    from('../../manifest.webmanifest')
+    ['css', 'js', 'icons', 'vendor'].each { d -> from("../../$d") { into d } }
+}
+preBuild.dependsOn copiaWeb
+
+dependencies {
+    // Librería oficial de Garmin. Su licencia no permite redistribuirla: el APK no se publica
+    implementation 'com.garmin.connectiq:ciq-companion-app-sdk:2.4.0'
+    // La necesita al recibir un mensaje, aunque no lo declara: sin ella la app se cierra
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.0.21'
+}

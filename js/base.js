@@ -4,7 +4,7 @@
 "use strict";
 
 // Versión de la app: súbela (y el ?v= de index.html y VERSION de sw.js) en cada mejora.
-const APP_VERSION = 6;
+const APP_VERSION = 7;
 const STATE_KEY = "zancada-v1";
 const SNAP_KEY = "zancada-copia";
 const SCHEMA = 1;            // versión del formato de datos guardado (para migrar)
@@ -146,11 +146,16 @@ function exportPayload(acts) {
   return Object.assign({ app: "zancada", version: APP_VERSION, schema: SCHEMA, at: new Date().toISOString(), estado: S }, acts ? { actividades: acts } : {});
 }
 function exportFile() {
-  const blob = new Blob([JSON.stringify(exportPayload(actsReady ? ACTS : null), null, 1)], { type: "application/json" });
+  saveFile("zancada-copia-" + todayISO() + ".json", "application/json", JSON.stringify(exportPayload(actsReady ? ACTS : null), null, 1), "Copia guardada en Descargas");
+}
+const NATIVE = (typeof globalThis !== "undefined" && globalThis.ZancadaAndroid) || null;    // la app de Android; null en el navegador
+function saveFile(name, type, text, done) {
+  if (NATIVE) { toast(NATIVE.guarda(name, type, text) ? done : "No se ha podido guardar el archivo"); return; }
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob); a.download = "zancada-copia-" + todayISO() + ".json";
+  a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast(done);
 }
 // Valida un archivo importado; devuelve {ok, estado|error}
 function parseImport(text) {

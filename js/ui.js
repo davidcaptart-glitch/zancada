@@ -24,6 +24,7 @@ function applyTheme() {
   const t = S.prefs.theme;
   if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
   else delete document.documentElement.dataset.theme;
+  if (NATIVE) NATIVE.tema(t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches));
 }
 
 /* ---------- Pintar ---------- */
@@ -79,7 +80,7 @@ function renderHoy() {
   const day = selectedDay && week.sessions.some(s => s.date === selectedDay) ? selectedDay : today;
   const s = week.sessions.find(x => x.date === day) || week.sessions[0];
   const label = day === today ? "Hoy · " + longDate(day) : longDate(day).replace(/^./, c => c.toUpperCase());
-  let html = pendingCard() + closeCard() + suiteCard(s) + sessionCard(s, label) + watchCard(s);
+  let html = pendingCard() + closeCard() + suiteCard(s) + sessionCard(s, label) + watchCard(s) + voiceCard(s);
   if (day === today && !s.km) {
     const nx = nextSession(plan, today);
     if (nx) html += `<p class="muted small" style="margin:-4px 4px 14px">Próxima: <b>${esc(nx.title)}</b> el ${esc(longDate(nx.date))} · ${qtyMain(nx)}</p>`;
@@ -196,6 +197,7 @@ function renderAjustes() {
     </table></section>` : `<section class="card"><h3>Ritmos</h3><p class="small muted">Sin una marca reciente te guío por sensaciones: zona, esfuerzo de 1 a 10 y si puedes hablar. Si añades una marca en la configuración verás también ritmos.</p></section>`}
   ${connectCard()}
   ${watchSettings()}
+  ${voiceSettings()}
   ${suitePlatoCard()}
   <section class="card">
     <h3>Copia de seguridad</h3>
@@ -239,7 +241,7 @@ function onClick(e) {
   if (!a) return;
   const act = a.dataset.act;
   if (act === "edit") { openWizard(true); window.scrollTo(0, 0); }
-  else if (act === "ics") { exportICS(); toast("Calendario descargado"); }
+  else if (act === "ics") exportICS();
   else if (act === "close-week" || act === "close-manual") {
     const w = weekToClose(S.plan, todayISO());
     if (!w) return;
@@ -248,7 +250,7 @@ function onClick(e) {
     toast("Semana " + w.n + " cerrada");
   }
   else if (act === "plato") suiteFile();
-  else if (act === "export") { exportFile(); toast("Copia guardada en Descargas"); }
+  else if (act === "export") exportFile();
   else if (act === "import") document.getElementById("importFile").click();
   else if (act === "restore") {
     if (!confirm("¿Volver a la copia guardada en el móvil? Lo que tienes ahora se sustituirá.")) return;
@@ -288,7 +290,7 @@ if (typeof document !== "undefined") {
   render();
   suiteCheck();
   loadActs().then(() => { suiteSync(); watchCheck(); if (ACTS.length && !R && !C && !K && !document.body.classList.contains("wizard")) render(); });
-  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  if (!NATIVE && "serviceWorker" in navigator && location.protocol !== "file:") {
     let reloading = false;
     const hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener("controllerchange", () => {

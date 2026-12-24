@@ -71,16 +71,13 @@ function suiteCard(s) {
 }
 
 function suitePlatoCard() {
-  return `<section class="card"><h3>Plato</h3><p class="small muted">Plato recibe tus carreras si está en este mismo navegador: kilómetros, tipo y calorías del reloj. Ni notas, ni molestias, ni recorridos.</p>
-    <p class="small muted">En otro móvil, o en iPhone con las apps instaladas, ábrele este archivo en Entrenos.</p>
+  return `<section class="card"><h3>Plato</h3><p class="small muted">${NATIVE ? "Plato va en otra app y no ve esta: pásale tus carreras con este archivo, en Entrenos." : "Plato recibe tus carreras si está en este mismo navegador."} Lleva kilómetros, tipo y calorías del reloj. Ni notas, ni molestias, ni recorridos.</p>
+    ${NATIVE ? "" : `<p class="small muted">En otro móvil, o en iPhone con las apps instaladas, ábrele este archivo en Entrenos.</p>`}
     <button type="button" class="btn block" data-act="plato">Descargar carreras para Plato</button></section>`;
 }
 function suiteFile() {
-  const t = todayISO(), a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(suiteEnvelope(suiteLoad(S, ACTS, t), t))], { type: "application/json" }));
-  a.download = "zancada-para-plato-" + t + ".json";
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  const t = todayISO();
+  saveFile("zancada-para-plato-" + t + ".json", "application/json", JSON.stringify(suiteEnvelope(suiteLoad(S, ACTS, t), t)), "Archivo guardado en Descargas");
 }
 
 /* ---------- Buzón: base «suite», almacén «buzon», una clave por mensaje ---------- */

@@ -38,12 +38,15 @@ class Carrera {
     var id;                 // de la sesión de la app; null en las de ejemplo
     var inicio = null;      // segundos desde 1970
     var enviada = null;     // id del resultado
+    var voz;
+    var kmDichos = 0;
 
     function initialize(titulo_, pasos, id_) {
         me.titulo = titulo_;
         me.id = id_;
         me.motor = new Motor(pasos, UserProfile.getHeartRateZones(UserProfile.HR_ZONE_SPORT_RUNNING));
         me.cronometro = new Timer.Timer();
+        me.voz = new Voz();
         // El GPS y el pulso arrancan antes de empezar, para salir ya con señal
         Position.enableLocationEvents(Position.LOCATION_CONTINUOUS, method(:enPosicion));
         Sensor.setEnabledSensors([Sensor.SENSOR_HEARTRATE]);
@@ -75,9 +78,11 @@ class Carrera {
         if (primera) {
             me.inicio = Time.now().value();
             me.avisa(CAMBIO, cambioTexto(null, me.motor.paso()));
+            me.dice(CAMBIO, null);
         } else {
             me.motor.olvida();
             me.vibra([[60, 200]]);
+            me.dice(SIGUE, null);
         }
         WatchUi.requestUpdate();
     }
@@ -88,6 +93,7 @@ class Carrera {
         me.estado = EN_PAUSA;
         me.avisoQueda = 0;
         me.vibra([[60, 200]]);
+        me.dice(PAUSA, null);
         WatchUi.requestUpdate();
     }
 
@@ -168,7 +174,16 @@ class Carrera {
         WatchUi.requestUpdate();
     }
 
+    function dice(que, antes) {
+        me.voz.manda(mensaje(que, me.motor, antes, me.metros, me.pulsoMedio));
+    }
+
     function cuenta(que, antes) {
+        // Si en el mismo segundo hay un aviso, el kilómetro se calla
+        var km = (me.metros / 1000).toNumber();
+        if (que != NADA) { me.dice(que, antes); }
+        else if (km > me.kmDichos) { me.dice(KILOMETRO, null); }
+        if (km > me.kmDichos) { me.kmDichos = km; }
         if (que == PASADO) { me.avisa(que, "Baja"); }
         else if (que == CORTO) { me.avisa(que, "Sube"); }
         else if (que == DENTRO) { me.avisa(que, "Bien"); }

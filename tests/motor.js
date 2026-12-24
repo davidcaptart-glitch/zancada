@@ -18,6 +18,7 @@ const G = globalThis;
   const def = (P, n, f) => Object.defineProperty(P, n, { value: f });
   def(Array.prototype, "size", function () { return this.length; });
   def(Array.prototype, "add", function (x) { this.push(x); return this; });
+  def(Object.prototype, "put", function (k, v) { this[k] = v; });
   def(Number.prototype, "toNumber", function () { return Math.trunc(this); });
   def(Number.prototype, "toFloat", function () { return +this; });
   def(Number.prototype, "format", function (f) { return f === "%02d" ? String(Math.trunc(this)).padStart(2, "0") : this.toFixed(2); });
