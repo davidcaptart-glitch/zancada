@@ -1,14 +1,21 @@
 plugins { id 'com.android.application' }
 
 // Un solo número de versión: el de la web
-def version = (file('../../js/base.js').getText('UTF-8') =~ /const APP_VERSION = (\d+);/)[0][1]
+def version = findProperty('versionDePrueba') ?: (file('../../js/base.js').getText('UTF-8') =~ /const APP_VERSION = (\d+);/)[0][1]
+
+// Clave de firma: no se sube a GitHub. Sin la misma clave, las apps instaladas no aceptan versiones nuevas
+def firma = new Properties()
+if (rootProject.file('firma.properties').exists()) rootProject.file('firma.properties').withInputStream { firma.load(it) }
 
 android {
     namespace 'app.zancada'
     compileSdk 36
     defaultConfig { applicationId 'app.zancada'; minSdk 29; targetSdk 36; versionCode version.toInteger(); versionName version }
-    // App personal, instalada a mano: se firma con la clave de pruebas de este ordenador
-    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.debug } }
+    signingConfigs { zancada { storeFile rootProject.file('firma.jks'); storePassword firma.clave; keyAlias 'zancada'; keyPassword firma.clave } }
+    buildTypes {
+        release { minifyEnabled false; signingConfig signingConfigs.zancada }
+        debug { signingConfig signingConfigs.zancada }
+    }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     sourceSets.main.assets.srcDir layout.buildDirectory.dir('conweb')
 }
@@ -22,9 +29,3 @@ def copiaWeb = tasks.register('copiaWeb', Sync) {
 }
 preBuild.dependsOn copiaWeb
 
-dependencies {
-    // Librería oficial de Garmin. Su licencia no permite redistribuirla: el APK no se publica
-    implementation 'com.garmin.connectiq:ciq-companion-app-sdk:2.4.0'
-    // La necesita al recibir un mensaje, aunque no lo declara: sin ella la app se cierra
-    implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.0.21'
-}

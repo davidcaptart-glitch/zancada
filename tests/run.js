@@ -57,6 +57,11 @@ const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.webmanifes
 for (const i of manifest.icons) check(fs.existsSync(path.join(ROOT, i.src)), `falta el icono ${i.src}`);
 check(manifest.icons.some(i => i.purpose === "maskable"), "el manifest tiene icono maskable");
 
+// La descarga de Android: misma versión y el archivo que dice
+const down = JSON.parse(fs.readFileSync(path.join(ROOT, "landing/version.json"), "utf8")), apk = fs.readFileSync(path.join(ROOT, "landing/zancada.apk"));
+check(down.version === APP_VERSION, "landing/version.json es de otra versión: ejecuta node android/prepara.js");
+check(down.bytes === apk.length && down.sha256 === require("crypto").createHash("sha256").update(apk).digest("hex"), "landing/zancada.apk no es el de version.json");
+
 /* ---------- Utilidades ---------- */
 check(run(`parseTime("52:30")`) === 3150, "parseTime mm:ss");
 check(run(`parseTime("1:55:00")`) === 6900, "parseTime h:mm:ss");

@@ -36,13 +36,15 @@ caso({ q: 99 }, "null"); caso({}, "null");
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "zv-")); let sale;
 try {
-  execFileSync("javac", ["-encoding", "UTF-8", "-d", dir, path.join(raiz, "android/app/src/main/java/app/zancada/Frases.java"), path.join(__dirname, "DiFrases.java")]);
+  execFileSync("javac", ["-encoding", "UTF-8", "-d", dir, path.join(raiz, "android/app/src/main/java/app/zancada/Frases.java"), path.join(raiz, "android/app/src/main/java/app/zancada/Escucha.java"), path.join(__dirname, "DiFrases.java")]);
+ // La puerta: qué acepta y qué no
+  execFileSync("java", ["-cp", dir, "app.zancada.DiFrases", "puerta"], { stdio: ["ignore", "inherit", "inherit"] });
   sale = execFileSync("java", ["-cp", dir, "app.zancada.DiFrases"], { input: casos.map(([m]) => Object.entries(m).map(([k, v]) => k + "=" + v).join(";") || "vacio").join("\n") + "\n" }).toString("utf8").split(/\r?\n/);
 } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 const mal = casos.map(([m, f], i) => sale[i] === f ? null : `${JSON.stringify(m)}\n     sale:   ${sale[i]}\n     espera: ${f}`).filter(Boolean);
 if (casos.some(([m]) => Object.values(m).some(v => !Number.isInteger(v)))) mal.push("Hay valores que no son enteros");
-// La app busca el mismo identificador que tiene el reloj
-const id = fs.readFileSync(path.join(raiz, "reloj/manifest.xml"), "utf8").match(/application id="(\w+)"/)[1];
-if (!fs.readFileSync(path.join(raiz, "android/app/src/main/java/app/zancada/Servicio.java"), "utf8").includes(id)) mal.push("El identificador del reloj no coincide");
+// El reloj llama a la misma puerta en la que escucha el móvil
+const url = fs.readFileSync(path.join(raiz, "reloj/source/Voz.mc"), "utf8").match(/MOVIL = "([^"]+)"/)[1], puerto = fs.readFileSync(path.join(raiz, "android/app/src/main/java/app/zancada/Escucha.java"), "utf8").match(/PUERTO = (\d+)/)[1];
+if (url !== `http://127.0.0.1:${puerto}/aviso`) mal.push("El reloj y el móvil no usan la misma puerta");
 console.log(`Voz: ✓ ${casos.length + 2 - mal.length} comprobaciones · ✗ ${mal.length} fallos`); mal.forEach(x => console.log(" ✗ " + x));
 process.exit(mal.length ? 1 : 0);

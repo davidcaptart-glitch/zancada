@@ -19,13 +19,14 @@
   const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   pick($(ios ? "t-iphone" : /Android/.test(ua) ? "t-android" : "t-pc"));
 
-  // Instalar: con el service worker y el manifiesto de la app, el navegador deja instalarla desde aquí.
-  // En iPhone no existe ese botón: se siguen los pasos
-  const btn = $("installBtn"), open = $("openBtn");
-  const ready = () => { btn.hidden = true; open.classList.remove("ghost"); };
+  // Android descarga la app. En ordenador, el navegador deja instalar la web desde aquí. En iPhone se siguen los pasos
+  const android = /Android/.test(ua), apk = $("apkBtn"), btn = $("installBtn"), open = $("openBtn");
+  if (ios) { apk.hidden = $("apkInfo").hidden = true; open.classList.remove("ghost"); }
+  fetch("version.json", { cache: "no-store" }).then(r => r.json()).then(v => { $("apkInfo").textContent = `Versión ${Number(v.version)} · ${(v.bytes / 1e6).toFixed(1).replace(".", ",")} MB · Android 10 o posterior`; }).catch(() => { /* se descarga igual */ });
   let offer = null;
+  const ready = () => { btn.hidden = true; };
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("../sw.js", { scope: "../" }).catch(() => { /* se puede abrir igual */ });
-  addEventListener("beforeinstallprompt", e => { e.preventDefault(); offer = e; btn.hidden = false; open.classList.add("ghost"); });
+  addEventListener("beforeinstallprompt", e => { e.preventDefault(); if (android) return; offer = e; btn.hidden = false; apk.classList.add("ghost"); });
   btn.addEventListener("click", async () => {
     if (!offer) return;
     offer.prompt();

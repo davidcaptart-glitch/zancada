@@ -80,7 +80,7 @@ function renderHoy() {
   const day = selectedDay && week.sessions.some(s => s.date === selectedDay) ? selectedDay : today;
   const s = week.sessions.find(x => x.date === day) || week.sessions[0];
   const label = day === today ? "Hoy · " + longDate(day) : longDate(day).replace(/^./, c => c.toUpperCase());
-  let html = pendingCard() + closeCard() + suiteCard(s) + sessionCard(s, label) + watchCard(s) + voiceCard(s);
+  let html = (NATIVE ? `<div id="u-hoy">${updateCard()}</div>` : "") + pendingCard() + closeCard() + suiteCard(s) + sessionCard(s, label) + watchCard(s) + voiceCard(s);
   if (day === today && !s.km) {
     const nx = nextSession(plan, today);
     if (nx) html += `<p class="muted small" style="margin:-4px 4px 14px">Próxima: <b>${esc(nx.title)}</b> el ${esc(longDate(nx.date))} · ${qtyMain(nx)}</p>`;
@@ -220,6 +220,7 @@ function renderAjustes() {
       ${[["auto", "Automático"], ["light", "Claro"], ["dark", "Oscuro"]].map(([v, l]) => `<button type="button" class="chip" data-theme-set="${v}" aria-pressed="${S.prefs.theme === v}">${l}</button>`).join("")}
     </div>
   </section>
+  ${updateSettings()}
   <section class="card">
     <h3>Sobre Zancada</h3>
     <p class="small muted">Versión ${APP_VERSION}. Funciona sin conexión y sin cuenta. Zancada da orientaciones generales de entrenamiento y no sustituye a un profesional sanitario ni a un entrenador: si algo duele, para y consulta.</p>

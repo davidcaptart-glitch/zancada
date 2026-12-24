@@ -116,11 +116,13 @@
     <div class="ibox">
       <p class="eyebrow">Descargar</p>
       <h2>Instálala <em>en un minuto.</em></h2>
-      <p class="muted">Se instala desde el navegador, sin pasar por ninguna tienda. Tendrá su icono en la pantalla de inicio y se actualizará sola.</p>
+      <p class="muted">En Android es una app completa, con avisos de voz mientras corres. En iPhone y en ordenador se instala desde el navegador. En todos se actualiza sola.</p>
       <div class="ctas">
+        <a class="btn" id="apkBtn" href="zancada.apk" download="zancada.apk"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Descargar para Android</a>
         <button type="button" class="btn" id="installBtn" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Instalar Zancada</button>
-        <a class="btn" id="openBtn" href="../"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>Abrir Zancada</a>
+        <a class="btn ghost" id="openBtn" href="../"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>Abrir Zancada</a>
       </div>
+      <p class="muted small" id="apkInfo">Para Android 10 o posterior.</p>
       <p class="done" id="installed" role="status" hidden>Zancada ya está instalada. Búscala en tu pantalla de inicio.</p>
     </div>
     <div class="ibox">
@@ -131,9 +133,9 @@
       </div>
       <div class="pane" role="tabpanel" id="p-android" aria-labelledby="t-android">
         <ol>
-          <li><span>Si ves el botón <b>Instalar Zancada</b>, púlsalo y acepta. Ya está.</span></li>
-          <li><span>Si no aparece, <a href="../">abre Zancada</a> en <b>Chrome</b> y toca el menú de los tres puntos.</span></li>
-          <li><span>Elige <b>Instalar aplicación</b> o <b>Añadir a pantalla de inicio</b>.</span></li>
+          <li><span>Pulsa <b><a href="zancada.apk" download="zancada.apk">Descargar para Android</a></b> y abre el archivo al terminar.</span></li>
+          <li><span>Android te pedirá permiso para instalar apps desde el navegador. Actívalo y pulsa <b>Instalar</b>.</span></li>
+          <li><span>Ábrela. En <b>Ajustes</b>, da permiso en «Actualizaciones» para que se ponga al día sola.</span></li>
         </ol>
       </div>
       <div class="pane" role="tabpanel" id="p-iphone" aria-labelledby="t-iphone">
@@ -163,7 +165,9 @@
       <details><summary>¿Sirve si empiezo de cero?</summary><p>Sí. El plan parte de lo que corres ahora, aunque sea poco, y al principio te propone alternar correr y caminar si hace falta.</p></details>
       <details><summary>¿Necesito un reloj?</summary><p>No. Puedes guiarte por sensaciones y apuntar la distancia o el tiempo a mano. Si tienes reloj, puedes importar tus carreras en archivos FIT, GPX o TCX.</p></details>
       <details><summary>¿Hay app para Garmin?</summary><p>Hay una en pruebas para el Venu Sq. Todavía no se puede descargar.</p></details>
-      <details><summary>¿Por qué no está en Google Play ni en la App Store?</summary><p>Es una aplicación web: se instala desde el navegador y se usa como las demás, con su icono y a pantalla completa.</p></details>
+      <details><summary>¿Me habla mientras corro?</summary><p>Sí, en Android y con Zancada también en el reloj. Te dice por los auriculares si vas rápido o lento y si cambias de zona. La música baja mientras habla y luego vuelve. Está en pruebas.</p></details>
+      <details><summary>¿Por qué Android me avisa al instalarla?</summary><p>Porque se descarga de esta página y no de Google Play. Es el aviso normal para las apps de fuera de la tienda.</p></details>
+      <details><summary>Ya la usaba desde el navegador. ¿Pierdo mi plan?</summary><p>No, pero no pasa solo. En la que usas, ve a Ajustes y guarda una copia. En la nueva, elige «Ya tengo un plan: cargar mi copia».</p></details>
       <details><summary>¿Y si cambio de móvil?</summary><p>En Ajustes puedes guardar una copia en un archivo y cargarla en el otro teléfono.</p></details>
     </div>
   </div>

@@ -13,6 +13,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -44,6 +45,7 @@ public final class Principal extends Activity {
     private WebView web;
     private FrameLayout marco;
     private ValueCallback<Uri[]> eligiendo;
+    private boolean aLaVista;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -62,7 +64,7 @@ public final class Principal extends Activity {
         marco.setOnApplyWindowInsetsListener((v, i) -> { margenes(v, i); return i.consumeSystemWindowInsets(); });
         setContentView(marco);
         web.loadUrl("https://" + CASA + RAIZ);
-        if (b == null && getIntent().getBooleanExtra(Servicio.SIMULADOR, false)) manda(Servicio.SIMULADOR);
+        if (depurable()) Actualiza.pruebas = getIntent().getStringExtra("sitio");
     }
 
     private boolean depurable() { return (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0; }
@@ -75,10 +77,22 @@ public final class Principal extends Activity {
         } else v.setPadding(i.getSystemWindowInsetLeft(), i.getSystemWindowInsetTop(), i.getSystemWindowInsetRight(), i.getSystemWindowInsetBottom());
     }
 
-    @Override protected void onStart() { super.onStart(); Servicio.alCambiar = this::cuenta; cuenta(); }
+    @Override protected void onStart() {
+        super.onStart();
+        aLaVista = true;
+        Servicio.alCambiar = this::cuenta; cuenta();
+        Actualiza.mira(this, false);
+    }
     @Override protected void onResume() { super.onResume(); web.onResume(); }
     @Override protected void onPause() { web.onPause(); super.onPause(); }
-    @Override protected void onStop() { Servicio.alCambiar = null; super.onStop(); }
+    // Al salir se instala la versión nueva, si no corta nada: ni la voz, ni un formulario, ni un archivo a medio elegir
+    @Override protected void onStop() {
+        aLaVista = false;
+        Servicio.alCambiar = null;
+        if (Build.VERSION.SDK_INT >= 31 && Actualiza.nueva > 0 && !Servicio.activo && eligiendo == null)
+            web.evaluateJavascript("typeof nativeIdle==='function'&&nativeIdle()", r -> { if ("true".equals(r) && !aLaVista) Actualiza.instala(this); });
+        super.onStop();
+    }
     @Override protected void onDestroy() { marco.removeAllViews(); web.destroy(); super.onDestroy(); }
 
     // Atrás: primero dentro de la app; si no queda nada, la deja en segundo plano
@@ -173,11 +187,20 @@ public final class Principal extends Activity {
         @JavascriptInterface public String estado() {
             try {
                 return new JSONObject().put("activa", Servicio.activo).put("reloj", Servicio.reloj).put("voz", Servicio.voz)
-                    .put("ultimo", Servicio.ultimo).put("km", Servicio.cadaKm(Principal.this)).toString();
+                    .put("ultimo", Servicio.ultimo).put("km", Servicio.cadaKm(Principal.this))
+                    .put("nueva", Actualiza.nueva).put("permiso", Actualiza.permiso(Principal.this)).put("estado", Actualiza.estado).toString();
             } catch (JSONException e) { return "{}"; }
         }
         @JavascriptInterface public void voz(boolean si) { runOnUiThread(() -> manda(si ? Servicio.ACTIVAR : Servicio.PARAR)); }
         @JavascriptInterface public void prueba(boolean larga) { runOnUiThread(() -> manda(larga ? Servicio.MINUTO : Servicio.PROBAR)); }
+        @JavascriptInterface public void actualiza() {
+            runOnUiThread(() -> {
+                if (!Actualiza.permiso(Principal.this)) {
+                    try { startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()))); } catch (ActivityNotFoundException e) { /* sin esa pantalla */ }
+                } else if (Actualiza.nueva > 0) Actualiza.instala(Principal.this);
+                else Actualiza.mira(Principal.this, true);
+            });
+        }
         @JavascriptInterface public void cadaKm(boolean si) { getSharedPreferences("voz", MODE_PRIVATE).edit().putBoolean("km", si).apply(); }
 
         // El fondo y los iconos de la barra, a juego con el tema elegido en Ajustes

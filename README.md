@@ -121,8 +121,9 @@ Cargan los mismos scripts que `index.html`, sin navegador. Comprueban que no hay
 ## Publicar una versión nueva
 
 1. Sube el número en tres sitios: `APP_VERSION` en `js/base.js`, todos los `?v=` de `index.html` y `VERSION` y los `?v=` de `sw.js`. Las pruebas avisan si no coinciden.
-2. `node tests/run.js`, `node tests/reloj.js`, `node tests/voz.js`, `node tests/buzon.mjs` y `node tests/circuito.mjs`
-3. Sube los cambios a GitHub. GitHub Pages publica en `https://<usuario>.github.io/zancada/`.
+2. `node android/prepara.js`: compila la app de Android y la deja en `landing/`. Las instaladas se actualizan solas. Necesita la clave de firma, que no está en GitHub.
+3. `node tests/run.js`, `node tests/reloj.js`, `node tests/voz.js`, `node tests/buzon.mjs` y `node tests/circuito.mjs`
+4. Sube los cambios a GitHub. GitHub Pages publica en `https://<usuario>.github.io/zancada/`.
 
 ## Licencias
 

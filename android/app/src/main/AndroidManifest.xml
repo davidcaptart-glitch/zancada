@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
-    <!-- Solo para el buzón del reloj (js/reloj.js): la app en sí va dentro y no descarga nada -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Para el buzón del reloj (js/reloj.js), los avisos dentro del móvil (Escucha.java) y las versiones nuevas (Actualiza.java) -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <queries>
-        <package android:name="com.garmin.android.apps.connectmobile" />
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
     </queries>
     <application android:label="@string/app" android:icon="@mipmap/icono" android:theme="@style/Tema" android:allowBackup="false" android:enableOnBackInvokedCallback="false">
@@ -19,7 +20,6 @@
             </intent-filter>
         </activity>
         <service android:name=".Servicio" android:exported="false" android:foregroundServiceType="mediaPlayback" />
-        <!-- De la librería de Garmin; no se usa, y así no queda nada abierto a otras apps -->
-        <service android:name="com.garmin.android.connectiq.IQGarminBindingService" tools:node="remove" />
+        <receiver android:name=".Actualiza" android:exported="false" />
     </application>
 </manifest>

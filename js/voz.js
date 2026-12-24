@@ -19,8 +19,28 @@ function voiceSettings() {
     <div class="stack"><button type="button" class="btn block" data-voz="test">Oír un aviso</button><button type="button" class="btn block" data-voz="minute">Prueba de un minuto</button></div>
     <p class="help">Pon música, pulsa la prueba y apaga la pantalla: oirás un aviso cada 15 segundos.</p></section>`;
 }
+/* ---------- Versiones nuevas: la app las baja y las instala sola (android/.../Actualiza.java) ---------- */
+function updateBody(v) {
+  const give = `<button type="button" class="btn ${v.nueva ? "primary " : ""}block" data-voz="update">${!v.permiso ? "Dar permiso para actualizarse" : v.nueva ? "Actualizar ahora" : "Buscar versión nueva"}</button>`;
+  return `${v.nueva ? `<p>La versión ${esc(String(v.nueva))} está lista.${v.permiso ? " Se pone sola al salir de la app. Si la pones ahora, Zancada se cierra: ábrela otra vez." : ""}</p>` : ""}
+    ${v.permiso ? "" : `<p class="small muted">Android te pide permitirlo una vez. Después Zancada se actualiza sola y tus datos se quedan.</p>`}
+    ${v.estado ? `<p class="small muted" role="status">${esc(v.estado)}</p>` : ""}${give}`;
+}
+function updateCard() {        // en Hoy, solo si hay algo que hacer
+  const v = voiceState();
+  return v && v.nueva ? `<section class="card adj"><p class="eyebrow">Versión nueva</p>${updateBody(v)}</section>` : "";
+}
+function updateSettings() {
+  const v = voiceState();
+  return v ? `<section class="card"><h3>Actualizaciones</h3><div id="u-body">${updateBody(v)}</div></section>` : "";
+}
+// ¿Se puede cerrar la app sin perder nada a medio escribir?
+function nativeIdle() { return !R && !K && !C && !document.body.classList.contains("wizard"); }
 // La llama la app cuando cambia algo. Solo toca la tarjeta: no borra lo que estés escribiendo
 function voiceChanged() {
+  const up = document.getElementById("u-body"), hoy = document.getElementById("u-hoy");
+  if (up) up.innerHTML = updateBody(voiceState());
+  if (hoy) hoy.innerHTML = updateCard();
   const el = document.getElementById("v-card");
   if (!el || !S.plan) return;
   const focus = el.contains(document.activeElement);
@@ -45,6 +65,7 @@ if (typeof document !== "undefined" && NATIVE) {
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-voz]"), k = b && b.dataset.voz;
     if (k === "on" || k === "off") NATIVE.voz(k === "on");
+    else if (k === "update") NATIVE.actualiza();
     else if (k) NATIVE.prueba(k === "minute");
   });
   document.addEventListener("change", e => { if (e.target.id === "v-km") NATIVE.cadaKm(e.target.checked); });

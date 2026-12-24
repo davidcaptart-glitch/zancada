@@ -47,6 +47,7 @@ class Carrera {
         me.motor = new Motor(pasos, UserProfile.getHeartRateZones(UserProfile.HR_ZONE_SPORT_RUNNING));
         me.cronometro = new Timer.Timer();
         me.voz = new Voz();
+        me.voz.manda({"q" => HOLA});
         // El GPS y el pulso arrancan antes de empezar, para salir ya con señal
         Position.enableLocationEvents(Position.LOCATION_CONTINUOUS, method(:enPosicion));
         Sensor.setEnabledSensors([Sensor.SENSOR_HEARTRATE]);
